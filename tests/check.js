@@ -499,7 +499,38 @@ var asyncDone2 = asyncDone.then(function () {
 // ---------- what's new ----------
 ok(HM.NEWS && HM.NEWS.id && HM.NEWS.items.length, 'what\'s new card');
 
-asyncDone2.then(function () {
+// ---------- each food's Kroger page ----------
+var asyncDone3 = asyncDone2.then(function () {
+  return new Promise(function (resolve) {
+    var keep = HM.db;
+    HM.db = S.fresh();
+    ok(HM.db.krLinks && !Object.keys(HM.db.krLinks).length, 'a new kitchen has no Kroger pages yet');
+    var old = S.blank(); delete old.krLinks; S.upgrade(old);
+    ok(old.krLinks && typeof old.krLinks === 'object', 'an old kitchen gets a place for Kroger pages');
+    HM.db.set.krId = 'id'; HM.db.set.krSecret = 'secret'; HM.db.set.krLoc = '01400943'; HM.db.set.krLocName = 'Kroger Test';
+    answers.token = { ok: true, code: 200, text: JSON.stringify({ access_token: 'T', expires_in: 1800 }) }; KR.forget();
+    answers.products = { ok: true, code: 200, text: JSON.stringify({ data: [
+      { productId: '0000000004011', description: 'Banana', brand: 'Kroger', productPageURI: '/p/banana/0000000004011?cid=x', items: [{ size: '1 lb', price: { regular: 0.59 } }] },
+      { productId: '0001111040101', description: 'Kroger Ground Beef', brand: 'Kroger', items: [{ size: '1 lb', price: { regular: 5.99 } }] }] }) };
+    eq(KR.searchLink('2 cloves garlic'), 'https://www.kroger.com/search?query=garlic', 'a food without a page searches kroger.com');
+    eq(KR.linkOf('ground beef'), '', 'no page before looking');
+    HM.db.groc = []; S.grocAdd('2 lb ground beef');
+    var names = KR.linkNames(false);
+    ok(names.indexOf('ground beef') >= 0 && !names.some(function (n) { return /^water$/i.test(P.key(n)); }), 'the grocery list and recipes, water left out', names.slice(0, 8));
+    var e = K.priceSet('ground beef', '5.99', '1 lb'); e.from = 'Kroger'; e.what = 'Kroger Ground Beef';
+    KR.linkAll(['ground beef', 'bananas'], null, function (run) {
+      eq(KR.linkOf('ground beef'), 'https://www.kroger.com/p/kroger-ground-beef/0001111040101', 'a priced food keeps the product it was priced from');
+      eq(K.priceOf('ground beef').kid, '0001111040101', 'and its price learns the link');
+      eq(KR.linkOf('bananas'), 'https://www.kroger.com/p/banana/0000000004011', 'the best match is kept as the page');
+      ok(KR.linkCount() === 2 && KR.linkNames(false).indexOf('ground beef') < 0 && KR.linkNames(true).indexOf('ground beef') >= 0, 'found pages are not looked up again unless asked');
+      ok(S.backup({}).indexOf('0000000004011') >= 0, 'pages are kept in backups');
+      HM.db = keep;
+      resolve();
+    });
+  });
+});
+
+asyncDone3.then(function () {
   console.log(passes + ' passed, ' + fails + ' failed');
   process.exit(fails ? 1 : 0);
 });

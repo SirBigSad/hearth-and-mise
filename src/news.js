@@ -3,14 +3,14 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'krlink1',
-    title: 'Tap through to Kroger',
+    id: 'krswipe1',
+    title: 'Swipe a food to Kroger',
     items: [
-      'Prices from Kroger now link to the product: tap a price with a little ↗ on the grocery list, a product on Sales or Find cheaper, or See it at Kroger on a price.',
-      'It opens the product on kroger.com, or in the Kroger app if it is on your phone.',
-      'Better matches: a food like molasses is no longer matched to molasses cookies, candy or ice cream.',
-      'Prices you already have get their link the next time they are looked up (Check now on Sales, or Fill in prices).',
-      'Also new: tools in steps are underlined in green; tap one for a drawing and what it is for.'
+      'Swipe a food to the right on a recipe, the grocery list or Prices, and its Kroger page opens.',
+      'A little Kroger tag shows behind the row as you swipe; let go past it to open the page.',
+      'Settings, Grocery, Get all Kroger pages finds the exact product for every food you cook and buy, and keeps them.',
+      'A food with no page yet opens a Kroger search for it, so swiping works even before Kroger is set up.',
+      'Also from the last build: tap a Kroger price with a little ↗ to open the product.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

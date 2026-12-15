@@ -286,6 +286,7 @@
         case 'fixesp': return U.fixesP();
         case 'kroger': return U.kroger();
         case 'krrun': return U.krRun();
+        case 'krlinks': return U.krLinks();
         case 'roulette': return U.roulette();
         case 'looksp': return U.looksP();
         case 'sales': return U.sales();
@@ -618,6 +619,24 @@
       var names = K.priceList().filter(function (x) { return !K.priceOf(x.name) && !S.isStaple(x.key); }).slice(0, 30).map(function (x) { return x.name; });
       krStart(names, '');
     },
+    // Every food's page on kroger.com (Settings, Grocery).
+    krlinks: function () {
+      A.push({ s: 'krlinks' });
+      if (KR.hasStore() && !(V.krlinks && !V.krlinks.done && !V.krlinks.stopped) && KR.linkNames(false).length) ACT.krlinkgo({ getAttribute: function () { return ''; } });
+    },
+    krlinkgo: function (el) {
+      if (!KR.hasStore()) return ACT.kroger();
+      if (V.krlinks && !V.krlinks.done) V.krlinks.stopped = true;
+      var names = KR.linkNames(el.getAttribute('data-v') === 'all');
+      if (!names.length) return;
+      var redraw = function () { if (A.top() && A.top().s === 'krlinks') A.render(); };
+      V.krlinks = KR.linkAll(names, redraw, function (run) {
+        var n = run.items.filter(function (x) { return x.page; }).length;
+        if (!run.why) A.toast('Found ' + n + ' Kroger page' + (n === 1 ? '' : 's'), 'cart');
+        redraw();
+      });
+    },
+    krlinkstop: function () { if (V.krlinks) { V.krlinks.stopped = true; V.krlinks.done = true; } A.buzz('tick'); },
     krsel: function (el) { var run = V.krrun, x = run && run.items[+el.getAttribute('data-i')], j = +el.getAttribute('data-p'); if (!x) return; x.pick = x.pick === j ? -1 : j; A.buzz('tick'); },
     krsave: function () {
       var run = V.krrun; if (!run || !run.done) return;
@@ -1067,7 +1086,8 @@
     root.addEventListener('pointerdown', function (e) {
       held = false;
       if (V.cook) { V.cook.touched = Date.now(); if (V.cook.dim) return; }
-      down = { x: e.clientX, y: e.clientY, t: Date.now(), swipe: !!e.target.closest('[data-swipe]'), scrub: e.target.closest('.scrub') };
+      down = { x: e.clientX, y: e.clientY, t: Date.now(), swipe: !!e.target.closest('[data-swipe]'), scrub: e.target.closest('.scrub'), kr: e.target.closest('[data-kr]') };
+      if (down.kr && e.target.closest('.tmr, .gear, .tech, input, a')) down.kr = null;
       var h = e.target.closest('[data-hold]');
       if (h && !e.target.closest('.tmr')) {
         clearTimeout(holdT);
@@ -1079,9 +1099,15 @@
       if (!down) return;
       if (Math.abs(e.clientX - down.x) > 8 || Math.abs(e.clientY - down.y) > 8) clearTimeout(holdT);
       if (down.scrub) scrubAt(e.clientX, document.querySelector('.scrub'));
+      if (down.kr) krDrag(e.clientX - down.x, e.clientY - down.y);
     });
     var up = function (e) {
       clearTimeout(holdT);
+      if (down && down.kr) {
+        var on = down.krOn, row = down.kr, far = e.clientX != null && e.clientX - down.x > 80 && e.type === 'pointerup';
+        krDone(row);
+        if (on) { held = true; if (far) A.krOpen(row.getAttribute('data-kr')); down = null; return; }
+      }
       if (down && down.swipe && V.cook && e.clientX != null) {
         var dx = e.clientX - down.x, dy = e.clientY - down.y;
         if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - down.t < 700) { held = true; C.go(dx < 0 ? 1 : -1); }
@@ -1094,6 +1120,38 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); } else { C.back(); C.tick(); A.render(); } });
     window.addEventListener('pagehide', A.save);
     if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { A.render(); }); } catch (e) { }
+  };
+  // Swipe a food to the right to open its page on kroger.com: the row slides and a "Kroger" tag shows behind it.
+  var krTag = null;
+  function krDrag(dx, dy) {
+    if (!down.krOn) {
+      if (dx > 12 && dx > Math.abs(dy) * 1.5) { down.krOn = true; clearTimeout(holdT); }
+      else return;
+    }
+    var row = down.kr, x = Math.max(0, Math.min(120, dx)), r = row.getBoundingClientRect();
+    row.classList.add('krdrag');
+    row.style.transform = 'translateX(' + x + 'px)';
+    if (!krTag) { krTag = document.createElement('div'); krTag.className = 'krtag'; document.body.appendChild(krTag); }
+    krTag.innerHTML = HM.Art.icon('cart') + '<span>' + (x > 80 ? 'Open' : 'Kroger') + '</span>';
+    krTag.style.top = (r.top + r.height / 2) + 'px';
+    krTag.style.left = Math.max(4, r.left - x + 6) + 'px';
+    krTag.style.maxWidth = Math.max(28, x - 8) + 'px';
+    krTag.classList.toggle('go', x > 80);
+    krTag.style.opacity = String(Math.min(1, x / 60));
+    if (x > 80 && !down.krBuzz) { down.krBuzz = true; A.buzz('tick'); }
+    if (x <= 80) down.krBuzz = false;
+  }
+  function krDone(row) {
+    if (row) { row.style.transform = ''; setTimeout(function () { row.classList.remove('krdrag'); }, 220); }
+    if (krTag) { krTag.remove(); krTag = null; }
+  }
+  // Its own product page when one is known; otherwise a search for it on kroger.com.
+  A.krOpen = function (name) {
+    if (!name) return;
+    var u = KR.linkOf(name) || KR.searchLink(name);
+    A.buzz('confirm');
+    if (N) A.native('openUrl', u); else window.open(u, '_blank');
+    A.toast((KR.linkOf(name) ? 'Opening ' : 'Searching Kroger for ') + KR.term(name), 'cart');
   };
   // The servings scrubber: 0.25x to 10x on a log scale, snapping to ½, 1, 2 and 3.
   var lastDet = null, raf = 0;

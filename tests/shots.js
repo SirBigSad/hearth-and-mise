@@ -139,6 +139,18 @@ var n = 0, errs = [], p = null;
   await tap('[data-act="krstore"]'); await scroll(9999); await shot('kroger-ready');
   await tap('[data-act="krall"]'); await p.waitForTimeout(1500); await shot('kroger-picks'); await scroll(600); await shot('kroger-picks-2');
   await tap('[data-act="krsave"]'); await shot('kroger-saved');
+  // Swipe a food right for its Kroger page; Settings finds every page.
+  await p.evaluate(function () { window.__opened = []; window.open = function (u) { window.__opened.push(u); }; HM.V.stack = []; HM.V.sheet = null; HM.APP.ACT.krlinks(); HM.APP.render(); });
+  await p.waitForTimeout(250); await shot('kroger-pages-finding'); await p.waitForTimeout(4000); await shot('kroger-pages');
+  var swipe = async function (sel, dx, keep) { var e = await p.$(sel); await e.scrollIntoViewIfNeeded(); var bx = await e.boundingBox(), y = bx.y + bx.height / 2; var x0 = bx.x + bx.width / 2 - 40; await p.mouse.move(x0, y); await p.mouse.down(); for (var k = 1; k <= 8; k++) { await p.mouse.move(x0 + dx * k / 8, y + k); await p.waitForTimeout(16); } if (keep) return; await p.mouse.up(); await p.waitForTimeout(200); };
+  await tap('[data-act="back"]'); await tap('[data-act="tab"][data-v="groc"]');
+  await swipe('.gi[data-kr]', 100, true); await shot('grocery-swipe-kroger'); await p.mouse.up(); await p.waitForTimeout(250);
+  var opened = await p.evaluate(function () { return window.__opened.slice(); });
+  if (!opened.length || !/^https:\/\/www\.kroger\.com\/(p\/|search\?)/.test(opened[0])) throw new Error('swipe did not open Kroger: ' + JSON.stringify(opened));
+  await swipe('.gi[data-kr]', 40); if ((await p.evaluate(function () { return window.__opened.length; })) !== 1) throw new Error('a short swipe opened Kroger');
+  await p.evaluate(function () { HM.APP.go({ s: 'prices' }); }); await swipe('.srow[data-kr]', 100, true); await shot('prices-swipe-kroger'); await p.mouse.up(); await p.waitForTimeout(250);
+  if ((await p.evaluate(function () { return window.__opened.length; })) !== 2) throw new Error('swipe on Prices did not open Kroger');
+  if (await p.$('.sheet')) throw new Error('a swipe also tapped the row');
   await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); }); await tap('[data-act="tab"][data-v="cook"]');
   // Deciding, spending and remembering: a year of cooks with photos, tastes and prices first.
   await p.evaluate(function () {

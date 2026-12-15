@@ -186,6 +186,48 @@
     S.changed();
     return n;
   };
+  // ---------- each food's own Kroger page ----------
+  // db.krLinks[key] = { id, uri, what, at }: the product page for a food, kept even when its price came from elsewhere.
+  var links = function () { var d = db(); if (!d.krLinks || typeof d.krLinks !== 'object') d.krLinks = {}; return d.krLinks; };
+  // { what, url } for a food's product page, or null.
+  KR.pageOf = function (name) {
+    var e = K.priceOf(name), u = e && e.from === 'Kroger' ? KR.link(e) : '';
+    if (u) return { what: e.what || '', url: u };
+    var x = links()[P.key(name)];
+    u = x ? KR.link(x) : '';
+    return u ? { what: x.what || '', url: u } : null;
+  };
+  KR.linkOf = function (name) { var x = KR.pageOf(name); return x ? x.url : ''; };
+  // A search on kroger.com, for a food with no product page yet.
+  KR.searchLink = function (name) { return 'https://www.kroger.com/search?query=' + enc(KR.term(name)); };
+  // Every food worth a page: what your recipes use and what is on your list. Water and salt left out.
+  KR.linkNames = function (all) {
+    var seen = {}, out = [];
+    var add = function (n) { var k = P.key(n); if (!k || seen[k] || /^(water|ice|ice water|hot water|cold water|warm water)$/.test(k)) return; seen[k] = 1; if (all || !KR.linkOf(n)) out.push(n); };
+    db().groc.forEach(function (g) { if (g.name) add(g.name); });
+    K.priceList().forEach(function (x) { add(x.name); });
+    return out;
+  };
+  // Find a page for each; saves as it goes. A food already priced from Kroger keeps the product it was priced from.
+  KR.linkAll = function (names, step, done) {
+    return KR.lookup(names, function (run) {
+      run.items.forEach(function (x) {
+        if (x.kept || !x.list) return;
+        x.kept = true;
+        var e = K.priceOf(x.name), p = null;
+        if (e && e.from === 'Kroger' && e.what) x.list.some(function (q) { if (q.name === e.what) { p = q; return true; } });
+        p = p || (x.pick >= 0 ? x.list[x.pick] : null);
+        if (!p || !p.id) return;
+        x.page = { id: p.id, uri: p.uri || '', what: p.name, at: S.day() };
+        links()[x.key] = x.page;
+        if (e && e.from === 'Kroger' && e.what === p.name) { e.kid = p.id; e.kuri = p.uri || ''; }
+      });
+      S.changed();
+      step && step(run);
+    }, done);
+  };
+  KR.linkCount = function () { return Object.keys(links()).length; };
+
   // ---------- what one unit costs ----------
   // A product's size as { k: 'w' grams | 'v' teaspoons | 'c:', v } so two products can be compared.
   KR.unit = function (p) {

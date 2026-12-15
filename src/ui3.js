@@ -191,4 +191,28 @@
     html += '<div class="pad tall"></div></div><div class="dock"><button class="btn primary wide big" data-act="krsave"' + (run.done && picked ? '' : ' disabled') + '>' + (run.done ? 'Save ' + picked + ' price' + (picked === 1 ? '' : 's') : 'Looking up…') + '</button></div>';
     return html;
   };
+  // Every food's own page on kroger.com: found once, kept, opened by a swipe to the right.
+  U.krLinks = function () {
+    var run = V().krlinks, names = KR.linkNames(true), going = run && !run.done && !run.stopped;
+    var html = U.bar('Kroger pages') + '<div class="scroll" data-key="krlinks">';
+    html += '<p class="hint pad-x">Each food gets its own product page' + (KR.hasStore() ? ' at ' + esc(db().set.krLocName) : '') + '. Then swipe a food to the right on a recipe, the grocery list or Prices, and its page opens on kroger.com, or in the Kroger app if you have it. A food with no page yet opens a Kroger search for it.</p>';
+    if (!KR.hasStore()) html += '<div class="card pad-card"><p class="hint">' + ic('info') + 'Finding pages needs your Kroger codes and store. Swiping still works without them: it searches kroger.com for the food.</p><button class="btn primary wide" data-act="kroger">' + ic('cart') + 'Set up Kroger</button></div>';
+    else {
+      var missing = KR.linkNames(false).length;
+      if (going) html += '<p class="hint pad-x">Finding ' + run.n + ' of ' + run.items.length + '…</p><div class="lprog"><i style="width:' + (run.n / Math.max(1, run.items.length) * 100).toFixed(0) + '%"></i></div><div class="pad-x"><button class="btn wide" data-act="krlinkstop">' + ic('close') + 'Stop</button></div>';
+      else html += (run && run.why ? '<p class="hint warn pad-x">' + ic('info') + esc(KR.why(run.why)) + '</p>' : '') + '<div class="pad-x krlbtns">' +
+        (missing ? '<button class="btn primary wide" data-act="krlinkgo">' + ic('cart') + 'Find ' + missing + ' page' + (missing === 1 ? '' : 's') + '</button>' : '<p class="hint">' + ic('check') + 'Every food has a page.</p>') +
+        (names.length > missing ? '<button class="btn wide" data-act="krlinkgo" data-v="all">' + ic('refresh') + 'Look them all up again</button>' : '') + '</div>';
+    }
+    var found = [], rest = [];
+    names.forEach(function (n) { var pg = KR.pageOf(n); (pg ? found : rest).push({ name: n, pg: pg }); });
+    var row = function (x) {
+      var url = x.pg ? x.pg.url : KR.searchLink(x.name);
+      return '<button class="srow" data-act="openurl" data-url="' + esc(url) + '" data-kr="' + esc(x.name) + '"><span><b>' + esc(P.key(x.name)) + '</b><small>' + (x.pg ? esc(x.pg.what || 'Product page') : 'No page yet: opens a search') + '</small></span><b class="krgo">↗</b></button>';
+    };
+    if (!names.length) html += U.empty('cart', 'No foods yet', 'Add recipes or things to buy, and their foods show up here.');
+    if (found.length) html += U.lbl('With a page (' + found.length + ')') + '<div class="card">' + found.map(row).join('') + '</div>';
+    if (rest.length) html += U.lbl('No page yet (' + rest.length + ')') + '<div class="card">' + rest.slice(0, 150).map(row).join('') + '</div>';
+    return html + '<div class="pad"></div></div>';
+  };
 })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));

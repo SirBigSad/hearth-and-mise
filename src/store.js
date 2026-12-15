@@ -16,7 +16,7 @@
   // ---------- the database ----------
   S.blank = function () {
     return {
-      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, sales: null, made: S.now(),
+      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, krLinks: {}, sales: null, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
         beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, budget: 0, yearSeen: '',
@@ -68,6 +68,7 @@
     if (!db.prices || typeof db.prices !== 'object' || Array.isArray(db.prices)) db.prices = {};
     if (!Array.isArray(db.set.notDup)) db.set.notDup = [];
     if (!db.kit || typeof db.kit !== 'object') db.kit = {};
+    if (!db.krLinks || typeof db.krLinks !== 'object' || Array.isArray(db.krLinks)) db.krLinks = {};
     if (!Array.isArray(db.set.easyKeys)) db.set.easyKeys = [];
     db.recipes = db.recipes.filter(function (r) { return r && r.id && Array.isArray(r.ings) && Array.isArray(r.steps); });
     db.recipes.forEach(function (r) {
