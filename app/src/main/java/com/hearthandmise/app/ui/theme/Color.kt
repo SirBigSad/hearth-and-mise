@@ -1,0 +1,30 @@
+package com.hearthandmise.app.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Linen & Espresso (Light Mode)
+val LinenBackground = Color(0xFFFAF7F2)
+val WarmPaperSurface = Color(0xFFFFFFFF)
+val WarmSandSurfaceVariant = Color(0xFFF2ECE1)
+val HairlineBorder = Color(0xFFEAE2D6)
+val EspressoInk = Color(0xFF1F1A17)
+val WarmSlateInk = Color(0xFF6E655F)
+val TerracottaAccent = Color(0xFFC85A32)
+val TerracottaContainer = Color(0xFFFBECE6)
+val SageHerb = Color(0xFF4A6B53)
+val SageContainer = Color(0xFFE9F1EC)
+val AmberTimer = Color(0xFFD97706)
+val CrimsonError = Color(0xFFB3261E)
+
+// Cast Iron (Dark / Cook Mode)
+val CastIronBackground = Color(0xFF141210)
+val CastIronSurface = Color(0xFF1E1B18)
+val CastIronSurfaceElevated = Color(0xFF2A2521)
+val CastIronBorder = Color(0xFF3A332D)
+val WarmCreamInk = Color(0xFFF5EFE6)
+val CastIronMutedInk = Color(0xFFB5AAA0)
+val CastIronTerracotta = Color(0xFFE0734B)
+val CastIronTerracottaContainer = Color(0xFF3D2319)
+val CastIronSage = Color(0xFF6E9979)
+val CastIronSageContainer = Color(0xFF1E2D23)
+val CastIronAmber = Color(0xFFF59E0B)
