@@ -11,5 +11,6 @@ adb exec-out screencap -p > launch/screen.png
 adb logcat -d > launch/logcat.txt
 grep -E "AndroidRuntime|FATAL|hearth|chromium|Console" launch/logcat.txt | head -300 > launch/crash.txt
 adb shell run-as com.sirbigsad.hearth cat files/crash.txt >> launch/crash.txt 2>/dev/null
-echo "--- summary ---"; cat launch/alive.txt; head -60 launch/crash.txt
-exit 0
+echo "--- summary ---"; cat launch/alive.txt; grep -A12 "FATAL EXCEPTION" launch/crash.txt | head -40
+if grep -q "NOT RUNNING" launch/alive.txt || grep -q "FATAL EXCEPTION: main" launch/logcat.txt; then echo "The app crashed or closed on opening"; exit 1; fi
+echo "The app opened and kept running"

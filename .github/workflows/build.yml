@@ -73,20 +73,6 @@ jobs:
         with:
           name: HearthAndMise-apk
           path: HearthAndMise.apk
-      # Only main is released, so a test run on a branch never posts a build.
-      - name: Write the release description
-        if: github.ref == 'refs/heads/main'
-        run: |
-          { node src/news.js || echo "## Hearth & Mise build ${GITHUB_RUN_NUMBER}"; echo; echo "Phone: tap HearthAndMise.apk to download it, then open it to install. Updates install over the old version."; } > release-notes.md
-          cat release-notes.md
-      - name: Post it under Releases
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Hearth & Mise build ${{ github.run_number }}
-          body_path: release-notes.md
-          files: HearthAndMise.apk
       # If the build breaks, keep the end of its log on a side branch so the cause can be read without signing in.
       - name: Save the build log if it failed
         if: failure()
@@ -101,11 +87,10 @@ jobs:
           git commit -m "Build log for run ${GITHUB_RUN_NUMBER}"
           git push -f origin build-log
   # Opens the APK on a virtual Android phone, taps nothing, and keeps the phone's log and a screenshot on the side
-  # branch "launch-log", so a crash on opening can be read without a real phone. Never stops the release.
+  # branch "launch-log", so a crash on opening can be read without a real phone. If the app crashes, nothing is released.
   launch:
     needs: build
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -139,6 +124,27 @@ jobs:
           git add -f launch
           git commit -m "Launch log for run ${GITHUB_RUN_NUMBER} on ${GITHUB_REF_NAME}"
           git push -f origin launch-log
+  # Posts the APK under Releases, only from main and only after it opened on the virtual phone without crashing.
+  release:
+    needs: [build, launch]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: HearthAndMise-apk
+      - name: Write the release description
+        run: |
+          { node src/news.js || echo "## Hearth & Mise build ${GITHUB_RUN_NUMBER}"; echo; echo "Phone: tap HearthAndMise.apk to download it, then open it to install. Updates install over the old version."; } > release-notes.md
+          cat release-notes.md
+      - name: Post it under Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Hearth & Mise build ${{ github.run_number }}
+          body_path: release-notes.md
+          files: HearthAndMise.apk
   # The picture test (tests/shots.js) at two phone sizes. It runs beside the build and never stops it: a failure
   # shows as a warning, and the pictures are kept with the run (Artifacts: HearthAndMise-screens).
   screens:

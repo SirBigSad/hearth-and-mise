@@ -105,12 +105,13 @@ public class MainActivity extends Activity {
         if (b != null) photoFor = b.getString("photoFor", "");
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        lightBars(true);
         web = new WebView(this);
         web.setBackgroundColor(BG);
         web.setVerticalScrollBarEnabled(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
+        // Only once the screen exists: asking about the bars earlier crashes on Android 14.
+        lightBars(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -508,6 +509,12 @@ public class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     private void lightBars(boolean light) {
+        try { lightBarsNow(light); } catch (Throwable ignored) { }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void lightBarsNow(boolean light) {
+        getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
