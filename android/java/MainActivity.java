@@ -580,28 +580,90 @@ public class MainActivity extends Activity {
 
     private void fetchPage(String url) {
         new Thread(() -> {
-            String out;
+            String out = null;
+            int code = 0;
             try {
                 HttpURLConnection c = connect(url);
-                int code = c.getResponseCode();
-                if (code >= 400) { out = json("ok", false, "code", code, "url", url); c.disconnect(); }
-                else {
+                code = c.getResponseCode();
+                if (code < 400) {
                     byte[] body;
                     try (InputStream in = c.getInputStream()) { body = readAll(in, 8 * 1024 * 1024); }
                     Charset cs = StandardCharsets.UTF_8;
                     String type = c.getContentType();
                     Matcher m = type == null ? null : Pattern.compile("charset=([\\w-]+)", Pattern.CASE_INSENSITIVE).matcher(type);
                     if (m != null && m.find()) try { cs = Charset.forName(m.group(1)); } catch (Exception ignored) { }
-                    out = json("ok", true, "html", new String(body, cs), "url", c.getURL().toString(), "code", code);
-                    c.disconnect();
+                    String html = new String(body, cs);
+                    // A page with no recipe data may be a "checking your browser" page: try the real browser too.
+                    if (html.contains("ld+json") || html.contains("recipeIngredient")) out = json("ok", true, "html", html, "url", c.getURL().toString(), "code", code);
                 }
+                c.disconnect();
             } catch (UnknownHostException e) {
-                out = json("ok", false, "why", "offline", "url", url);
-            } catch (Throwable e) {
-                out = json("ok", false, "why", "failed", "url", url);
-            }
-            tell("fetch", out);
+                tell("fetch", json("ok", false, "why", "offline", "url", url));
+                return;
+            } catch (Throwable ignored) { }
+            if (out != null) { tell("fetch", out); return; }
+            if (code == 404 || code == 410) { tell("fetch", json("ok", false, "code", code, "url", url)); return; }
+            // Many sites turn away anything that isn't a browser. Open the page in a hidden one and read it there.
+            final int first = code;
+            runOnUiThread(() -> readInBrowser(url, first));
         }).start();
+    }
+
+    private WebView reader;
+    private int readerRun;
+
+    /** Load the page in a hidden WebView, as a phone browser would, and hand its HTML to the page. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private void readInBrowser(String url, int firstCode) {
+        stopReader();
+        final int run = ++readerRun;
+        final long started = System.currentTimeMillis();
+        reader = new WebView(this);
+        WebSettings s = reader.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setLoadsImagesAutomatically(false);
+        s.setBlockNetworkImage(true);
+        s.setAllowFileAccess(false);
+        try { s.setUserAgentString(s.getUserAgentString().replace("; wv", "")); } catch (Throwable ignored) { }
+        reader.setVisibility(View.INVISIBLE);
+        addContentView(reader, new android.view.ViewGroup.LayoutParams(1, 1));
+        final boolean[] loaded = {false};
+        final Runnable[] look = new Runnable[1];
+        look[0] = () -> {
+            if (run != readerRun || reader == null) return;
+            final WebView w = reader;
+            w.evaluateJavascript("(function(){var h=document.documentElement?document.documentElement.outerHTML:'';return (h.indexOf('ld+json')>=0||h.indexOf('recipeIngredient')>=0?'Y':'N')+h;})()", v -> {
+                if (run != readerRun || reader != w) return;
+                String h = "";
+                try { h = new org.json.JSONArray("[" + v + "]").getString(0); } catch (Throwable ignored) { }
+                boolean good = h.startsWith("Y");
+                long took = System.currentTimeMillis() - started;
+                if (good || (loaded[0] && took > 12000)) {
+                    String page = h.length() > 1 ? h.substring(1) : "";
+                    String at = w.getUrl() == null ? url : w.getUrl();
+                    stopReader();
+                    tell("fetch", page.length() > 200 ? json("ok", true, "html", page, "url", at, "code", 200, "how", "browser") : json("ok", false, "code", firstCode, "url", url));
+                } else if (took > 25000) {
+                    stopReader();
+                    tell("fetch", json("ok", false, "code", firstCode, "why", "blocked", "url", url));
+                } else if (reader != null) reader.postDelayed(look[0], 1500);
+            });
+        };
+        reader.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String u) { loaded[0] = true; }
+        });
+        reader.loadUrl(url);
+        reader.postDelayed(look[0], 3000);
+    }
+
+    private void stopReader() {
+        readerRun++;
+        if (reader == null) return;
+        WebView w = reader;
+        reader = null;
+        try { ((android.view.ViewGroup) w.getParent()).removeView(w); } catch (Throwable ignored) { }
+        try { w.stopLoading(); w.destroy(); } catch (Throwable ignored) { }
     }
 
     /** A recipe's photo from the web, kept on the phone so the recipe has it offline. */

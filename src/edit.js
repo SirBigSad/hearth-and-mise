@@ -153,7 +153,14 @@
   };
   E.fetched = function (res) {
     var im = V().imp || (V().imp = {});
-    if (!res || !res.ok) { im.state = 'error'; im.msg = res && res.why === 'offline' ? 'The phone is offline. Try again with a connection.' : 'Could not open that page' + (res && res.code ? ' (the site answered ' + res.code + ')' : '') + '. Check the link, or copy the recipe text and use Type or paste.'; return HM.APP.render(); }
+    if (!res || !res.ok) {
+      im.state = 'error';
+      var shut = res && (res.why === 'blocked' || res.code === 401 || res.code === 403 || res.code === 429);
+      im.msg = res && res.why === 'offline' ? 'The phone is offline. Try again with a connection.'
+        : shut ? 'That site would not let the app read the page' + (res.code ? ' (it answered ' + res.code + ')' : '') + '. Open it in your browser, select the recipe and copy it, then use Type or paste: it splits the text into ingredients and steps for you.'
+        : 'Could not open that page' + (res && res.code ? ' (the site answered ' + res.code + ')' : '') + '. Check the link, or copy the recipe text and use Type or paste.';
+      return HM.APP.render();
+    }
     var got = P.fromHTML(res.html, res.url || im.url);
     if (!got) { im.state = 'error'; im.msg = 'No recipe found on that page. Some sites hide it behind sign-in or load it later. Copy the recipe text and use Type or paste instead.'; return HM.APP.render(); }
     im.state = '';
