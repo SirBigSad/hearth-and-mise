@@ -22,7 +22,8 @@
     var s = S.snap(r);
     return { id: r.id, title: s.title, summary: s.summary, prep: s.prep || '', cook: s.cook || '', serves: s.serves, yieldUnit: s.yieldUnit,
       course: s.course, cuisine: s.cuisine, tags: s.tags.slice(), ings: s.ings.join('\n'), steps: S.snapSteps(s).join('\n\n'), url: r.src && r.src.url || '',
-      photo: r.photo || '', img: r.img || '', why: '' };
+      photo: r.photo || '', img: r.img || '', why: '', src: r.src,
+      famOn: !!r.family, famFrom: r.family && r.family.from || '', famStory: r.family && r.family.story || '', famCard: r.family && r.family.card || '' };
   };
   E.draftFrom = function (x, src) {
     var steps = (x.steps || []).map(function (s) { return typeof s === 'string' ? s : s; }), lines = [], sec = '';
@@ -91,6 +92,13 @@
     var own = d.tags.filter(function (t) { return !Object.keys(D.tagGroups).some(function (g) { return D.tagGroups[g].indexOf(t) >= 0; }); });
     html += '<div class="tg"><small>Your own</small><div class="chips wrap">' + own.map(function (t) { return '<button class="chip sm on" data-act="dtag" data-v="' + esc(t) + '">' + esc(t) + ' ×</button>'; }).join('') +
       '</div><div class="addrow in"><input data-f="newtag" placeholder="Add a tag" autocomplete="off"><button class="round" data-act="dtagadd" aria-label="Add tag">' + ic('plus') + '</button></div></div>';
+    var scanId = d.src && d.src.scan;
+    html += '<div class="card famed"><div class="srow"><span><b>' + ic('heart') + 'Family recipe</b><small>Who it came from, its story, and a photo of the card.</small></span>' + U.toggle(d.famOn, 'dfam') + '</div>' +
+      (d.famOn ? '<label class="fl">From<input class="field" data-f="famFrom" value="' + esc(d.famFrom || '') + '" placeholder="e.g. Grandma Rose"></label>' +
+        '<label class="fl">The story<textarea class="field" data-f="famStory" rows="3" placeholder="When it was made, who loved it, what to remember">' + esc(d.famStory || '') + '</textarea></label>' +
+        '<div class="row-btns">' + (d.famCard ? '<img class="jphoto big" alt="" src="' + esc(HM.APP.photoSrc(d.famCard)) + '">' : '') +
+        '<button class="btn sm" data-act="famcard" data-v="camera">' + ic('camera') + 'Photo of the card</button><button class="btn sm" data-act="famcard" data-v="gallery">' + ic('image') + 'Photos</button>' +
+        (scanId && d.famCard !== scanId ? '<button class="btn sm" data-act="famscan">Use the scan</button>' : '') + '</div>' : '') + '</div>';
     html += '<label class="fl">Source link<input class="field" data-f="url" type="url" inputmode="url" value="' + esc(d.url) + '" placeholder="https://"></label>';
     if (!isNew) html += '<label class="fl">What did you change? <small>(optional, shown in version history)</small><input class="field" data-f="why" value="' + esc(d.why || '') + '" placeholder="e.g. Less sugar, more lemon"></label>';
     if (d.notes) html += '<label class="fl">Notes from the source<textarea class="field" data-f="notes" rows="3">' + esc(d.notes) + '</textarea></label>';
@@ -120,7 +128,8 @@
     var stepLines = String(d.steps || '').split(/\n\s*\n|\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (!P.clean(d.title)) { HM.APP.toast('Give it a title first', 'info'); return null; }
     var f = { title: d.title, summary: d.summary, prep: d.prep, cook: d.cook, serves: d.serves, yieldUnit: P.clean(d.yieldUnit).toLowerCase(),
-      course: d.course, cuisine: P.clean(d.cuisine), tags: d.tags, ings: lines(d.ings), steps: stepLines, photo: d.photo, image: d.img };
+      course: d.course, cuisine: P.clean(d.cuisine), tags: d.tags, ings: lines(d.ings), steps: stepLines, photo: d.photo, image: d.img,
+      family: d.famOn ? { from: P.clean(d.famFrom), story: String(d.famStory || '').trim(), card: d.famCard || '' } : null };
     var r;
     if (d.id) {
       r = S.get(d.id);
@@ -222,9 +231,10 @@
       return h + '<li>' + P.stepHTML(s.text, r.ings, f, sys, null).replace(/<button[^>]*>(?:<i[^>]*><\/i>)?([\s\S]*?)<\/button>/g, '$1') + (r.notes[s.id] ? '<em> — ' + esc(r.notes[s.id]) + '</em>' : '') + '</li>';
     }).join('');
     var meta = [r.prep ? 'Prep ' + P.fmtMins(r.prep) : '', r.cook ? 'Cook ' + P.fmtMins(r.cook) : '', (r.yieldUnit ? 'Makes ' : 'Serves ') + P.fmtNum(r.serves * f) + (r.yieldUnit ? ' ' + r.yieldUnit : '')].filter(Boolean).join(' · ');
+    var fam = r.family ? '<p class="fam">' + esc((r.family.from ? 'From ' + r.family.from + '\u2019s kitchen. ' : '') + (r.family.story || '')) + '</p>' : '';
     var src = r.src && (r.src.author || r.src.site) ? '<p class="src">' + esc([r.src.author, r.src.site].filter(Boolean).join(', ')) + '</p>' : '';
     var pic = mode === 'card' ? '' : '<div class="pic">' + U.cover(r, true).replace(/ class="art over"/, ' class="art"') + '</div>';
-    return '<section class="r ' + mode + '">' + pic + '<h2>' + esc(r.title) + '</h2><p class="meta">' + esc(meta) + '</p>' + (mode !== 'card' && r.summary ? '<p class="sum">' + esc(r.summary) + '</p>' : '') +
+    return '<section class="r ' + mode + '">' + pic + '<h2>' + esc(r.title) + '</h2><p class="meta">' + esc(meta) + '</p>' + (mode !== 'card' && r.summary ? '<p class="sum">' + esc(r.summary) + '</p>' : '') + fam +
       '<div class="cols"><div><h3>Ingredients</h3><ul>' + ings + '</ul></div><div><h3>Steps</h3><ol>' + steps + '</ol></div></div>' + src + '</section>';
   };
   E.printDoc = function (recipes, mode, title, f, sys) {
@@ -237,7 +247,7 @@
       'ol{padding-left:14pt;margin:0}ol li{margin:0 0 5pt}b{font-family:M,monospace;font-weight:600}em{color:#4A6B53}.alt{color:#6E655F}.src{color:#6E655F;font-size:8pt;margin-top:8pt}' +
       '.pic{height:3.2in;border-radius:10pt;overflow:hidden;margin-bottom:12pt}.pic svg,.pic img{width:100%;height:100%;object-fit:cover;display:block}' +
       'section.r{page-break-after:always}section.r:last-child{page-break-after:auto}.title{height:9in;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;page-break-after:always}' +
-      '.title h1{font-size:40pt}.title p{color:#6E655F}.toc{page-break-after:always}.toc h2{margin-bottom:14pt}.toc li{padding:3pt 0;border-bottom:.5pt solid #EAE2D6;font-size:12pt}';
+      '.fam{font-family:F,Georgia,serif;font-style:italic;color:#4A6B53;margin:0 0 8pt}.title h1{font-size:40pt}.title p{color:#6E655F}.toc{page-break-after:always}.toc h2{margin-bottom:14pt}.toc li{padding:3pt 0;border-bottom:.5pt solid #EAE2D6;font-size:12pt}';
     var body = '';
     if (mode === 'book') {
       body += '<div class="title"><h1>' + esc(title) + '</h1><p>' + recipes.length + ' recipes · ' + esc(new Date().getFullYear()) + '</p></div>' +

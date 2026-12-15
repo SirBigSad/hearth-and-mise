@@ -6,6 +6,7 @@
   A.build = '__BUILD__';
   var N = typeof window !== 'undefined' && window.Native ? window.Native : null;
   A.isNative = !!N;
+  var K = HM.K;
   var V = HM.V = { tab: 'lib', stack: [], sheet: null, q: '', chip: 'All', filt: {}, sort: '', scale: {}, checks: {}, cook: null, lastCook: null, gq: '', week: null, toast: null, skipped: null };
   var LS = 'hearth.db', LSP = 'hearth.photo.';
 
@@ -37,6 +38,17 @@
       if (on && navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () { });
       if (!on && wakeLock) { wakeLock.release(); wakeLock = null; }
     } catch (e) { }
+  };
+
+  // Reading out loud: the phone's own voice, or the browser's.
+  A.speak = function (text) {
+    if (!text) return;
+    if (N) return A.native('speak', String(text));
+    try { if (window.speechSynthesis) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(String(text))); } } catch (e) { }
+  };
+  A.hush = function () {
+    if (N) return A.native('hush');
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { }
   };
 
   // ---------- photos ----------
@@ -119,6 +131,7 @@
       if (p === 'draft' && V.draft) { E.grab(); V.draft.photo = d.id; V.draft.img = ''; }
       else if (p === 'journal' && V.jd) { grabJ(); V.jd.photo = d.id; }
       else if (p === 'cook' && V.cook) { V.cook.photo = d.id; }
+      else if (p === 'famcard' && V.draft) { E.grab(); V.draft.famCard = d.id; V.draft.famOn = true; }
       else if (p === 'scan') { V.scanning = d.id; A.toast('Reading the page…', 'camera', 8000); if (N) A.native('ocr', d.id); else CB.ocr({ ok: false, why: 'browser' }); }
       A.render();
     },
@@ -192,6 +205,7 @@
       var t = V.stack.pop();
       if (t.s === 'edit') V.draft = null;
       if (t.s === 'history') { V.hopen = null; V.hcmp = null; }
+      if (t.s === 'big') A.awake(false);
       A.render();
       return true;
     }
@@ -214,7 +228,7 @@
   // ---------- drawing ----------
   A.theme = function () {
     var t = HM.db.set.theme, dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-    if (V.cook) dark = true;
+    if (V.cook || (A.top() && A.top().s === 'big')) dark = true;
     document.documentElement.classList.toggle('dark', dark);
     var bg = dark ? '#141210' : '#FAF7F2';
     if (A._bars !== bg) { A._bars = bg; A.native('bars', bg, dark ? 'false' : 'true'); }
@@ -235,6 +249,18 @@
         case 'aisles': return U.aisles();
         case 'help': return U.help();
         case 'make': return U.make();
+        case 'mise': return U.mise(r);
+        case 'timeline': return U.timeline();
+        case 'tools': return U.tools();
+        case 'pans': return U.pans();
+        case 'donep': return U.doneP();
+        case 'techs': return U.techList();
+        case 'swaps': return U.swapList();
+        case 'leftp': return U.leftP();
+        case 'prices': return U.prices();
+        case 'stats': return U.stats();
+        case 'dupes': return U.dupes();
+        case 'big': return U.bigTimers();
       }
     }
     switch (V.tab) {
@@ -264,13 +290,20 @@
       case 'scan': inner = '<div class="sh-h"><h2>Scan a recipe</h2></div><div class="sh-b menu"><button class="mrow big" data-act="scango" data-v="camera">' + ic('camera') + '<span><b>Take a photo</b><small>Lay the page flat in good light, and fill the frame.</small></span></button><button class="mrow big" data-act="scango" data-v="gallery">' + ic('image') + '<span><b>Pick a photo</b><small>A photo you already took of a card or page.</small></span></button><p class="hint">The words are read on your phone. Nothing is sent anywhere.</p></div>'; break;
       case 'seescan': inner = r ? E.seeScan(r) : ''; break;
       case 'confirm': inner = '<div class="sh-h"><h2>' + esc(s.title) + '</h2></div><div class="sh-b"><p>' + esc(s.text) + '</p></div><div class="sh-f"><button class="btn" data-act="closesheet">Cancel</button><button class="btn ' + (s.danger ? 'danger' : 'primary') + '" data-act="' + s.yes + '" data-id="' + esc(s.id || '') + '">' + esc(s.ok) + '</button></div>'; break;
+      case 'tech': inner = U.techSheet(s.v); break;
+      case 'tlpick': inner = U.tlPick(); break;
+      case 'leftadd': inner = U.leftSheet(); break;
+      case 'cost': inner = r ? U.costSheet(r) : ''; break;
+      case 'price': inner = U.priceSheet(s.v); break;
+      case 'baker': inner = r ? U.bakerSheet(r) : ''; break;
+      case 'seecard': inner = r && r.family ? '<div class="sh-h"><h2>The original</h2></div><div class="sh-b"><img class="scanimg" alt="" src="' + esc(A.photoSrc(r.family.card || r.scan)) + '"></div>' : ''; break;
       case 'news': inner = '<div class="sh-h"><h2>' + esc(HM.NEWS.title) + '</h2></div><div class="sh-b"><ul class="newslist">' + HM.NEWS.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>'; break;
     }
     if (!inner) { V.sheet = null; return ''; }
     return '<div class="scrim" data-act="closesheet"></div><div class="sheet' + (V.cook ? ' cast' : '') + '" role="dialog"><div class="grab"></div>' + inner + '</div>';
   };
   A.dock = function () {
-    if (V.cook || (A.top() && A.top().s === 'edit')) return '';
+    if (V.cook || (A.top() && (A.top().s === 'edit' || A.top().s === 'big'))) return '';
     var ts = HM.db.timers.filter(function (t) { return !t.gone; });
     if (!ts.length) return '';
     return '<div class="tdock' + (V.stack.length ? ' high' : '') + '">' + ts.slice(0, 3).map(C.pill).join('') + '</div>';
@@ -477,7 +510,104 @@
     ckstar: function (el) { var n = +el.getAttribute('data-n'); var t = document.querySelector('[data-f="cknote"]'); if (t) V.cook.note = t.value; V.cook.rating = V.cook.rating === n ? 0 : n; A.buzz('tick'); },
     ckphoto: function () { var t = document.querySelector('[data-f="cknote"]'); if (t) V.cook.note = t.value; A.pickPhoto('camera', 'cook'); return true; },
     ckfinish: function () { C.finish(); },
+    ckleft: function (el) { var t = document.querySelector('[data-f="cknote"]'); if (t) V.cook.note = t.value; V.cook.left = Math.max(0, (V.cook.left || 0) + +el.getAttribute('data-d')); A.buzz('tick'); },
+    ckspeak: function () { HM.db.set.speak = !HM.db.set.speak; S.changed(); if (HM.db.set.speak) C.say(true); else A.hush(); A.toast(HM.db.set.speak ? 'Each step will be read out' : 'Reading off', 'speak', 2500); },
     undim: function () { V.cook.dim = false; V.cook.touched = Date.now(); },
+
+    // the kitchen tools
+    tech: function (el) { V.sheet = { k: 'tech', v: el.getAttribute('data-v') }; A.buzz('lift'); },
+    tagf: function (el) { V.tab = 'lib'; V.stack = []; V.q = ''; V.filt = {}; V.chip = el.getAttribute('data-v'); A.scrollTo0 = true; A.buzz('tick'); },
+    mise: function (el) { var r = recipeOf(el); if (!r) return; V.sheet = null; A.push({ s: 'mise', id: r.id }); },
+    mchk: function (el) {
+      var rid = el.getAttribute('data-rid'), id = el.getAttribute('data-id'), m = V.mchk || (V.mchk = {}), ch = m[rid] || (m[rid] = {});
+      ch[id] = !ch[id]; A.buzz('tick'); el.classList.toggle('done', !!ch[id]);
+      setTimeout(A.render, 300); return true;
+    },
+    baker: function (el) { var r = recipeOf(el); if (!r) return; U.scaleOf(r); V.sheet = { k: 'baker', id: r.id }; },
+    bakerscale: function (el) {
+      var r = S.get(el.getAttribute('data-id')), g = +val('bflour'), b = r && K.baker(r, 1);
+      if (!b || !(g > 0)) { A.toast('Type the grams of flour you have', 'info'); return true; }
+      var f = Math.max(0.25, Math.min(10, g / b.flour));
+      U.scaleOf(r); V.scale[r.id].serves = r.serves * f; V.sheet = null; A.toast('Scaled to ' + U.multText(f) + ' for ' + Math.round(g) + ' g of flour', 'scale');
+    },
+    pans: function () { V.pans = Object.assign(V.pans || { from: 'r9', to: 's8', f: 350, m: 30 }, { rid: '' }); A.push({ s: 'pans' }); },
+    pansr: function (el) {
+      var r = recipeOf(el); if (!r) return;
+      var m = r.steps.map(function (x) { return x.text; }).join(' ').match(/(\d{3})\s*°\s*F/), c = r.steps.map(function (x) { return x.text; }).join(' ').match(/(\d{3})\s*°\s*C/);
+      V.pans = Object.assign(V.pans || { from: 'r9', to: 's8' }, { rid: r.id, f: m ? +m[1] : c ? P.cToF(+c[1]) : (V.pans && V.pans.f) || 350, m: r.cook || 30 });
+      V.sheet = null; A.push({ s: 'pans' });
+    },
+    panuse: function () {
+      var r = S.get(V.pans.rid), sw = K.panSwap(V.pans.from, V.pans.to); if (!r || !sw) return;
+      U.scaleOf(r); V.scale[r.id].serves = r.serves * Math.max(0.25, Math.min(10, sw.scale));
+      V.stack.pop(); A.toast('Scaled to ' + U.multText(sw.scale) + ' for the ' + sw.b.name, 'scale');
+    },
+    tools: function () { A.push({ s: 'tools' }); },
+    donep: function () { V.sheet = null; A.push({ s: 'donep' }); },
+    techs: function () { A.push({ s: 'techs' }); },
+    swaps: function () { A.push({ s: 'swaps' }); },
+    stats: function () { V.smo = 0; A.push({ s: 'stats' }); },
+    smo: function (el) { V.smo = Math.min(0, (V.smo || 0) + +el.getAttribute('data-d')); },
+    dupes: function () { A.push({ s: 'dupes' }); },
+    dupkeep: function (el) {
+      var keep = S.get(el.getAttribute('data-keep')), drop = S.get(el.getAttribute('data-drop')); if (!keep || !drop) return;
+      K.merge(keep, drop); A.toast('Merged into "' + keep.title + '"', 'check'); A.buzz('confirm');
+    },
+    dupno: function (el) { var a = S.get(el.getAttribute('data-a')), b = S.get(el.getAttribute('data-b')); if (!a || !b) return; HM.db.set.notDup.push(K.pairKey(a, b)); S.changed(); },
+    nut: function (el) { var id = el.getAttribute('data-id'), n = V.nut || (V.nut = {}); n[id] = !n[id]; },
+    seecard: function (el) { V.sheet = { k: 'seecard', id: el.getAttribute('data-id') }; },
+    // the meal timeline
+    timeline: function () {
+      if (!V.tl) V.tl = { ids: S.planDay(S.day()).filter(function (e) { return e.rid && S.get(e.rid); }).map(function (e) { return e.rid; }).filter(function (x, i, a) { return a.indexOf(x) === i; }), at: '' };
+      A.push({ s: 'timeline' });
+    },
+    timelinr: function (el) { var r = recipeOf(el); if (!r) return; V.tl = V.tl || { ids: [], at: '' }; if (V.tl.ids.indexOf(r.id) < 0) V.tl.ids.push(r.id); V.sheet = null; A.push({ s: 'timeline' }); },
+    tlpick: function () { V.tlq = ''; V.sheet = { k: 'tlpick' }; },
+    tladd: function (el) { V.tl.ids.push(el.getAttribute('data-id')); V.sheet = null; A.buzz('tick'); },
+    tldel: function (el) { var id = el.getAttribute('data-id'); V.tl.ids = V.tl.ids.filter(function (x) { return x !== id; }); },
+    tlalarm: function () {
+      var tl = K.timeline(V.tl.ids, U.tlTime(V.tl.at)), now = Date.now(), n = 0;
+      Object.keys(tl.starts).forEach(function (rid) {
+        var t = tl.starts[rid], r = S.get(rid);
+        if (t - now > 30000) { C.start(Math.round((t - now) / 1000), 'Start: ' + r.title, rid, 'tl-' + rid); n++; }
+      });
+      A.toast(n ? n + ' reminder' + (n > 1 ? 's' : '') + ' set' : 'Those start times have already passed', n ? 'bell' : 'info');
+      if (N && n && A.native('notifAllowed') === 'false' && !HM.db.set.askedNotif) { HM.db.set.askedNotif = true; S.changed(); A.native('askNotif'); }
+    },
+    bigt: function () { V.sheet = null; if (V.cook) C.close(); A.push({ s: 'big' }); A.awake(true); },
+    // leftovers
+    leftp: function () { V.sheet = null; A.push({ s: 'leftp' }); },
+    leftadd: function () { V.ledit = { name: '', serves: 2, where: 'fridge' }; V.sheet = { k: 'leftadd' }; },
+    lserves: function (el) { V.ledit.name = val('lname'); V.ledit.serves = Math.max(1, (V.ledit.serves || 1) + +el.getAttribute('data-d')); },
+    lwhere: function (el) { V.ledit.name = val('lname'); V.ledit.where = el.getAttribute('data-v'); },
+    lsave: function () {
+      var e = V.ledit, name = P.clean(val('lname'));
+      if (!name && !e.rid) { A.toast('Say what it is', 'info'); return true; }
+      K.leftAdd({ name: name, rid: e.rid, serves: e.serves, where: e.where }); V.sheet = null; V.ledit = null; A.toast('Put away', 'jar');
+    },
+    leftdone: function (el) {
+      var l = HM.db.left.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0], how = el.getAttribute('data-v'); if (!l) return;
+      K.leftDone(l, how); A.buzz('tick'); A.toast(how === 'freezer' ? 'Moved to the freezer' : how === 'eaten' ? 'Nice, nothing wasted' : 'Thrown away', how === 'eaten' ? 'check' : 'jar');
+    },
+    // prices and shops
+    prices: function () { V.prq = ''; A.push({ s: 'prices' }); },
+    cost: function (el) { var r = recipeOf(el); if (!r) return; U.scaleOf(r); V.sheet = { k: 'cost', id: r.id }; },
+    price: function (el) { V.priceBack = V.sheet && V.sheet.k === 'cost' ? V.sheet : null; V.sheet = { k: 'price', v: el.getAttribute('data-v') }; },
+    pricesave: function (el) {
+      var name = el.getAttribute('data-v'), p = val('pp');
+      if (!(+p > 0)) { A.toast('Type a price', 'info'); return true; }
+      K.priceSet(name, p, val('pa')); V.sheet = V.priceBack || null; V.priceBack = null; A.toast('Price saved', 'cart');
+    },
+    pricedel: function (el) { K.priceSet(el.getAttribute('data-v'), 0); V.sheet = V.priceBack || null; V.priceBack = null; },
+    cur: function (el) { HM.db.set.cur = el.getAttribute('data-v'); S.changed(); },
+    store: function (el) { K.useStore(el.getAttribute('data-id')); A.buzz('seg'); },
+    storeadd: function () { K.addStore('Shop ' + (HM.db.set.stores.length + 1)); A.toast('Added a shop. Name it and set its aisles.', 'cart'); },
+    storedel: function (el) { if (K.delStore(el.getAttribute('data-id'))) A.toast('Shop removed', 'trash'); },
+    rotplan: function (el) { var r = S.get(el.getAttribute('data-id')); if (!r) return; V.padd = { day: S.day(), slot: 'Dinner', kind: 'r', rid: r.id, serves: r.serves }; V.sheet = { k: 'plan' }; },
+    // the editor: family recipes
+    dfam: function () { E.grab(); V.draft.famOn = !V.draft.famOn; },
+    famcard: function (el) { E.grab(); A.pickPhoto(el.getAttribute('data-v'), 'famcard'); return true; },
+    famscan: function () { E.grab(); V.draft.famCard = V.draft.src && V.draft.src.scan || ''; },
 
     // the editor
     saver: function () { var r = E.save(); if (!r) return; V.draft = null; V.stack.pop(); if (!(A.top() && A.top().s === 'recipe' && A.top().id === r.id)) A.push({ s: 'recipe', id: r.id }); },
@@ -513,7 +643,10 @@
       var it = HM.db.groc.filter(function (g) { return g.id === el.getAttribute('data-id'); })[0]; if (!it) return;
       var name = P.clean(val('gname')) || it.name, amt = P.clean(val('gamt'));
       if (amt !== S.grocText(it)) { var l = P.line(amt + ' x'); it.amts = l.q != null ? P.addAmount({}, Object.assign(l, { item: name }), 1) : {}; }
-      it.name = name; it.key = P.key(name); S.changed(); V.sheet = null;
+      it.name = name; it.key = P.key(name);
+      var pp = val('gpp');
+      if (+pp > 0) K.priceSet(name, pp, val('gpa')); else if (pp === '' && K.priceOf(name) && HM.db.prices[P.key(name)]) K.priceSet(name, 0);
+      S.changed(); V.sheet = null;
     },
     gdel: function (el) { HM.db.groc = HM.db.groc.filter(function (g) { return g.id !== el.getAttribute('data-id'); }); S.changed(); V.sheet = null; },
     gstaple: function (el) {
@@ -646,6 +779,14 @@
     pq: function (el) { V.padd.q = el.value; var box = document.getElementById('picklist'); if (box) box.innerHTML = U.pickList((el.value ? S.search(el.value) : HM.db.recipes).slice(0, 40), V.padd.rid); },
     ingprev: function (el) { var box = document.getElementById('ingprev'); if (box) box.innerHTML = E.preview(el.value); },
     name: function (el) { HM.db.set.name = P.clean(el.value).slice(0, 30); S.changed(); },
+    panfrom: function (el) { V.pans.from = el.value; A.render(); },
+    panto: function (el) { V.pans.to = el.value; A.render(); },
+    ovenf: function (el) { V.pans.f = el.value; var b = document.getElementById('ovenres'); if (b) b.innerHTML = U.ovenRes(); },
+    ovenm: function (el) { V.pans.m = el.value; var b = document.getElementById('ovenres'); if (b) b.innerHTML = U.ovenRes(); },
+    tlat: function (el) { V.tl.at = el.value; A.render(); },
+    tlq: function (el) { V.tlq = el.value; var ids = V.tl.ids, box = document.getElementById('tlpicks'); if (box) box.innerHTML = U.tlPickList((el.value ? S.search(el.value) : HM.db.recipes).filter(function (r) { return ids.indexOf(r.id) < 0; }).slice(0, 40)); },
+    prq: function (el) { V.prq = el.value; A.render(); },
+    storename: function (el) { var st = K.store(); st.name = P.clean(el.value).slice(0, 30) || 'My shop'; S.changed(); },
     pexp: function (el) { var p = HM.db.pantry.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) { p.exp = el.value; if (el.value) p.have = true; S.changed(); A.render(); } }
   };
 

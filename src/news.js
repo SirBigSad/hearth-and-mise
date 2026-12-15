@@ -3,16 +3,19 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'first',
-    title: 'The first build',
+    id: 'kitchen1',
+    title: 'Kitchen tools',
     items: [
-      'Your recipe library with search by title, ingredient lists ("with eggs, pecorino") and feelings ("warming broth"), plus filters.',
-      'Recipe pages that scale from ¼× to 10× and switch between US and metric, inside the steps too.',
-      'Cook Mode: one big step at a time on a dark screen that stays on, tap-to-start timers, waving and voice.',
-      'Import from a link, paste a whole recipe, or scan a card or cookbook page with the camera.',
-      'A grocery list sorted by aisle that adds up the same food across recipes and leaves off your staples.',
-      'A meal plan with leftovers, collections and smart collections, a cook journal, notes on any line, and every edit kept as a version.',
-      'Backups, Markdown, recipe data and Paprika exports, and printing to index cards, pages or a whole cookbook.'
+      'Get ready: before you cook, a checklist of what to heat, get out, chop and measure.',
+      'Meal timeline: pick two or three dishes and a time to eat, and see when to start each step. It can set reminders.',
+      'Cooking words like sear and deglaze are underlined in steps; tap one for a short guide. Swaps show when you hold an ingredient.',
+      'Kitchen tools: a different pan size, °F and °C, gas marks, air fryer and fan ovens, and done temperatures. Steps that cook meat show the number.',
+      'Leftovers: say how much is left when you finish, and see how long it keeps. "Use it up" finds recipes for pantry food going off.',
+      'Prices: type what you pay once and see about what a serving costs, and the week\'s plan. More than one shop, each with its own aisle order.',
+      'Your numbers: cooks, streaks and favourites. "Haven\'t had in a while" on the plan. Tap a tag to see more like it, and "More like this" on every recipe.',
+      'Family recipe cards with who it came from, its story and a photo of the card. Find duplicates and merge them.',
+      'An estimate of nutrition per serving, baker\'s percentages for doughs, big timers for across the kitchen, and steps read aloud.',
+      'Import from a link now opens sites that turn apps away in a hidden browser.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

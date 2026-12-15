@@ -74,6 +74,10 @@
   U.chipList = function () {
     var base = ['All', 'Favorites', 'Weeknight', 'Quick', 'Baking', 'Vegetarian'];
     S.values('tags').forEach(function (t) { if (base.length < 12 && base.indexOf(t) < 0 && ['Weekend', 'Dinner', 'Soup', 'Breakfast', 'Dessert', 'Italian', 'Make-ahead'].indexOf(t) >= 0) base.push(t); });
+    if (HM.K.useUp().length) base.splice(1, 0, 'Use it up');
+    if (db().recipes.some(function (r) { return r.family; })) base.push('Family');
+    var c = V().chip;
+    if (c && base.indexOf(c) < 0) base.push(c);
     return base;
   };
   U.libList = function () {
@@ -81,6 +85,8 @@
     if (v.q) list = S.search(v.q, list);
     if (c === 'Favorites') list = list.filter(function (r) { return r.fav; });
     else if (c === 'Quick') list = list.filter(function (r) { return S.total(r) && S.total(r) <= 30; });
+    else if (c === 'Family') list = list.filter(function (r) { return r.family; });
+    else if (c === 'Use it up') { var uu = HM.K.useUp().map(function (x) { return x.r; }); list = uu.filter(function (r) { return list.indexOf(r) >= 0; }); }
     else if (c && c !== 'All') list = list.filter(function (r) { return S.allTags(r).indexOf(c) >= 0; });
     Object.keys(f).forEach(function (k) {
       var vals = f[k];
@@ -125,7 +131,7 @@
       '<div class="searchrow"><label class="search">' + ic('search') + '<input data-in="q" type="search" placeholder="Search recipes, ingredients…" value="' + esc(v.q) + '" enterkeyhint="search" autocomplete="off"></label>' +
       '<button class="sq' + (nf ? ' on' : '') + '" data-act="filters" aria-label="Filters">' + ic('filter') + (nf ? '<b class="badge">' + nf + '</b>' : '') + '</button></div>' +
       '<div class="chips">' + chips.map(function (c) { return '<button class="chip' + (v.chip === c ? ' on' : '') + '" data-act="chip" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
-      news + soonCard + '<div id="results">' + U.libResults() + '</div><div class="pad"></div></div>' +
+      news + U.leftCard() + soonCard + '<div id="results">' + U.libResults() + '</div><div class="pad"></div></div>' +
       '<button class="fab" data-act="addsheet" aria-label="Add a recipe">' + ic('plus') + '</button>';
   };
   U.filterSheet = function () {
@@ -196,34 +202,37 @@
       '<div class="rmeta">' + (rating ? U.stars(rating) + '<span class="mono">' + rating + '</span>' : '') + (r.cooked ? '<span>(' + r.cooked + ' cook' + (r.cooked > 1 ? 's' : '') + ')</span>' : '') +
       (rating || r.cooked ? '<span class="dot">•</span>' : '') + '<span class="mono">' + esc(U.timeText(r)) + '</span></div>' +
       (srcLine ? '<p class="src">' + srcLine + '</p>' : '') +
-      (r.summary ? '<p class="summary">' + esc(r.summary) + '</p>' : '') +
-      (tags.length || diet.length ? '<div class="chips wrap tight">' + tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + diet.map(function (t) { return '<span class="tag sage">' + ic('leaf') + esc(t) + '</span>'; }).join('') + '</div>' : '') +
+      (r.summary ? '<p class="summary">' + esc(r.summary) + '</p>' : '') + U.familyBlock(r) +
+      (tags.length || diet.length ? '<div class="chips wrap tight">' + tags.map(function (t) { return '<button class="tag" data-act="tagf" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + diet.map(function (t) { return '<span class="tag sage">' + ic('leaf') + esc(t) + '</span>'; }).join('') + '</div>' : '') +
       (al.length ? '<p class="allergy">' + ic('info') + 'Contains ' + esc(al.map(function (a) { return a.name.toLowerCase(); }).join(', ')) + '</p>' : '') +
-      '<div class="times"><div><small>Prep</small><b class="mono">' + esc(P.fmtMins(r.prep) || '—') + '</b></div><div><small>Cook</small><b class="mono">' + esc(P.fmtMins(r.cook) || '—') + '</b></div><div><small>Total</small><b class="mono">' + esc(U.timeText(r)) + '</b></div></div>' +
+      U.nutCard(r) + '<div class="times"><div><small>Prep</small><b class="mono">' + esc(P.fmtMins(r.prep) || '—') + '</b></div><div><small>Cook</small><b class="mono">' + esc(P.fmtMins(r.cook) || '—') + '</b></div><div><small>Total</small><b class="mono">' + esc(U.timeText(r)) + '</b></div></div>' +
       '<div class="card scaler"><div class="sc-row"><span class="sc-l">' + (r.yieldUnit ? esc(r.yieldUnit.charAt(0).toUpperCase() + r.yieldUnit.slice(1)) : 'Servings') + '</span>' +
       '<div class="stepper"><button data-act="serves" data-d="-1" aria-label="Fewer">' + ic('minus') + '</button><b class="mono">' + P.fmtNum(sc.serves) + '</b><button data-act="serves" data-d="1" aria-label="More">' + ic('plus') + '</button></div>' +
       U.seg([['us', 'US'], ['metric', 'Metric']], sc.sys, 'sys') + '</div>' +
       '<div class="scrub" data-scrub="' + r.id + '"><div class="sc-track"><i style="width:' + Math.min(100, Math.max(0, (Math.log(sc.f / 0.25) / Math.log(40)) * 100)).toFixed(1) + '%"></i></div>' +
       '<div class="sc-dets">' + mults.map(function (m) { return '<button class="det' + (Math.abs(sc.f - m) < 0.01 ? ' on' : '') + '" data-act="mult" data-v="' + m + '" style="left:' + (Math.log(m / 0.25) / Math.log(40) * 100).toFixed(1) + '%">' + (m === 0.5 ? '½' : m) + '×</button>'; }).join('') + '</div>' +
-      '<span class="sc-v mono">' + U.multText(sc.f) + '</span></div></div>' +
+      '<span class="sc-v mono">' + U.multText(sc.f) + '</span></div></div>' + U.costLine(r, sc) + U.rtools(r) +
       U.lbl('Ingredients', '<button class="link" data-act="togroc" data-id="' + r.id + '">' + ic('cart') + 'Add to list</button>');
     var groupOpen = false;
     r.ings.forEach(function (i) {
       if (i.group != null) { html += '<div class="grp">' + esc(i.group) + '</div>'; groupOpen = true; return; }
       html += U.ingRow(r, i, sc, checks);
     });
-    html += '<p class="hint">Tap to check off. Press and hold any line to add your own note.</p>' + U.lbl('Steps');
+    html += '<p class="hint">Tap to check off. Press and hold any line to add your own note' + (r.ings.some(function (i) { return i.item && HM.K.swapsFor(i.item); }) ? ' or see swaps' : '') + '.</p>' + U.lbl('Steps');
     var sec = '';
     r.steps.forEach(function (s, n) {
       if (s.sec && s.sec !== sec) { sec = s.sec; html += '<div class="grp">' + esc(sec) + '</div>'; }
       var note = r.notes[s.id];
-      html += '<div class="step" data-hold="note" data-rid="' + r.id + '" data-id="' + s.id + '"><span class="sn mono">' + (n + 1) + '</span><div class="st-b"><p>' + P.stepHTML(s.text, r.ings, sc.f, sc.sys, { id: r.id + '-' + n, label: r.title + ', step ' + (n + 1) }) + '</p>' +
+      var sh = P.stepHTML(s.text, r.ings, sc.f, sc.sys, { id: r.id + '-' + n, label: r.title + ', step ' + (n + 1) }), dn = HM.K.doneFor(r, s.text);
+      if (db().set.techs !== false) sh = HM.K.techWrap(sh);
+      html += '<div class="step" data-hold="note" data-rid="' + r.id + '" data-id="' + s.id + '"><span class="sn mono">' + (n + 1) + '</span><div class="st-b"><p>' + sh + '</p>' + (dn ? U.doneChip(dn) : '') +
         (note ? '<p class="mynote">' + ic('note') + esc(note) + '</p>' : '') + '</div></div>';
     });
     html += U.lbl('Cook journal', '<button class="link" data-act="logcook" data-id="' + r.id + '">' + ic('plus') + 'Log a cook</button>');
     if (!r.journal.length) html += '<p class="hint">Each time you cook this, note how it went. Ratings here set the stars.</p>';
     r.journal.slice(0, V().allJ === r.id ? 99 : 3).forEach(function (j) { html += U.jEntry(r, j); });
     if (r.journal.length > 3 && V().allJ !== r.id) html += '<button class="link more" data-act="allj" data-id="' + r.id + '">See all ' + r.journal.length + '</button>';
+    html += U.similar(r);
     var last = r.vers[r.vers.length - 1];
     html += '<button class="verline" data-act="history" data-id="' + r.id + '">' + ic('history') + '<span>Version ' + last.n + ' · ' + esc(last.why) + ' · ' + U.ago(last.at) + '</span>' + ic('next') + '</button>';
     html += '<div class="pad tall"></div></div></div><div class="dock"><button class="btn primary wide big" data-act="cook" data-id="' + r.id + '">Start Cook Mode' + ic('next') + '</button></div>';
@@ -239,7 +248,9 @@
     return '<div class="sh-h"><h2>' + esc(r.title) + '</h2></div><div class="sh-b menu">' +
       item('edit', 'edit', 'Edit recipe') + item('saveto', 'folder', 'Save to a collection') + item('planit', 'cal', 'Add to meal plan') +
       item('togroc', 'cart', 'Add ingredients to grocery list') + item('logcook', 'note', 'Log a cook') + item('history', 'history', 'Version history') +
-      item('fork', 'fork', 'Make my own version') + item('print', 'print', 'Print or save as PDF') + item('sharer', 'share', 'Share as text') +
+      item('fork', 'fork', 'Make my own version') + item('mise', 'list', 'Get ready (mise en place)') + item('cost', 'cart', 'What it costs') +
+      (HM.K.baker(r, 1) ? item('baker', 'scale', 'Baker\'s percentages') : '') + item('pansr', 'grid', 'Use a different pan') +
+      item('print', 'print', 'Print or save as PDF') + item('sharer', 'share', 'Share as text') +
       item('delr', 'trash', 'Delete recipe', 'danger') + '</div>';
   };
   U.noteSheet = function (r, id) {
@@ -247,7 +258,7 @@
     var what = ing ? P.lineText(ing) : st ? 'Step ' + (r.steps.indexOf(st) + 1) + ': ' + st.text : '';
     return '<div class="sh-h"><h2>Your note</h2></div><div class="sh-b"><p class="quote">' + esc(what) + '</p>' +
       '<textarea class="field" data-f="note" rows="4" placeholder="e.g. Reduced sugar to 140g, sweetness was ideal">' + esc(r.notes[id] || '') + '</textarea>' +
-      '<p class="hint">Only on your phone. Kept with this line through later edits.</p></div><div class="sh-f">' +
+      '<p class="hint">Only on your phone. Kept with this line through later edits.</p>' + (ing ? U.swapHTML(ing.item) : '') + '</div><div class="sh-f">' +
       (r.notes[id] ? '<button class="btn" data-act="notedel" data-rid="' + r.id + '" data-id="' + id + '">Remove</button>' : '') +
       '<button class="btn primary" data-act="notesave" data-rid="' + r.id + '" data-id="' + id + '">Save note</button></div>';
   };
@@ -300,7 +311,7 @@
       '<button class="round ghost" data-act="sharegroc" aria-label="Share the list">' + ic('share') + '</button><button class="round ghost" data-act="pantry" aria-label="Pantry">' + ic('jar') + '</button></div></header>' +
       '<div class="searchrow"><label class="search">' + ic('search') + '<input data-in="gq" type="search" placeholder="Search" value="' + esc(v.gq || '') + '" autocomplete="off"></label>' +
       '<button class="link" data-act="clearchk"' + (checked ? '' : ' disabled') + '>Clear checked</button></div>' +
-      '<form class="addrow" data-act="grocadd"><input data-f="gadd" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done"><button class="round acc" type="submit" aria-label="Add">' + ic('plus') + '</button></form>';
+      U.storeChips() + '<form class="addrow" data-act="grocadd"><input data-f="gadd" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done"><button class="round acc" type="submit" aria-label="Add">' + ic('plus') + '</button></form>';
     if (v.skipped && v.skipped.length) html += '<p class="hint skip">' + ic('jar') + 'Left off what you always have: ' + esc(v.skipped.slice(0, 6).join(', ')) + '. <button class="link" data-act="pantry">Pantry</button></p>';
     if (!all.length) return html + U.empty('cart', 'Nothing to buy yet', 'Add ingredients from a recipe page, or a whole week from Plan. Things you always have are left off.', '<button class="btn" data-act="tab" data-v="plan">' + ic('cal') + 'Open the meal plan</button>') + '</div>';
     groups.forEach(function (g) {
@@ -322,6 +333,8 @@
     return '<div class="sh-h"><h2>' + esc(it.name) + '</h2></div><div class="sh-b"><label class="fl">Name<input class="field" data-f="gname" value="' + esc(it.name) + '"></label>' +
       '<label class="fl">Amount<input class="field" data-f="gamt" value="' + esc(S.grocText(it)) + '" placeholder="e.g. 2 cups"></label>' +
       '<div class="lbl"><span>Aisle</span></div><div class="chips wrap">' + db().set.aisles.map(function (a) { return '<button class="chip' + (a === it.aisle ? ' on' : '') + '" data-act="gaisle" data-id="' + it.id + '" data-v="' + esc(a) + '">' + esc(a) + '</button>'; }).join('') + '</div>' +
+      '<div class="lbl"><span>Price <small>(optional, used for recipe costs)</small></span></div><div class="fl2"><label class="fl">' + esc(HM.K.cur()) + '<input class="field num" data-f="gpp" type="number" inputmode="decimal" step="0.01" value="' + esc((HM.K.priceOf(it.name) || {}).p != null ? HM.K.priceOf(it.name).p : '') + '"></label>' +
+      '<label class="fl">For<input class="field" data-f="gpa" value="' + esc((HM.K.priceOf(it.name) || {}).text || '1') + '" placeholder="1 lb"></label></div>' +
       '<button class="mrow" data-act="gstaple" data-id="' + it.id + '">' + ic('jar') + '<span>I always have this: leave it off lists</span></button></div>' +
       '<div class="sh-f"><button class="btn danger" data-act="gdel" data-id="' + it.id + '">' + ic('trash') + 'Remove</button><button class="btn primary" data-act="gsave" data-id="' + it.id + '">Save</button></div>';
   };
@@ -333,7 +346,7 @@
     var html = '<div class="scroll" data-key="plan"><header class="page-top"><h1>Meal Plan</h1></header>' +
       '<div class="weeknav"><button class="round ghost" data-act="week" data-d="-7" aria-label="Last week">' + ic('back') + '</button><span><b>' + fmt(start) + ' – ' + fmt(end) + '</b>' +
       (start !== S.weekStart() ? '<button class="link" data-act="week" data-d="0">This week</button>' : '<small>This week</small>') + '</span>' +
-      '<button class="round ghost" data-act="week" data-d="7" aria-label="Next week">' + ic('next') + '</button></div>';
+      '<button class="round ghost" data-act="week" data-d="7" aria-label="Next week">' + ic('next') + '</button></div>' + U.rotateRow();
     var meals = 0;
     for (var k = 0; k < 7; k++) {
       var day = S.addDays(start, k), ents = S.planDay(day), d = S.dateOf(day);
@@ -348,7 +361,7 @@
         }).join('') : '') + '<button class="padd" data-act="planadd" data-v="' + day + '">' + ic('plus') + (ents.length ? '' : 'Plan a meal') + '</button></div></div></section>';
     }
     html += '<div class="pad-x"><button class="btn primary wide" data-act="weekgroc"' + (meals ? '' : ' disabled') + '>' + ic('cart') + 'Add this week to the grocery list</button>' +
-      '<p class="hint">Scaled to the servings you planned, with leftovers counted on the day you cook. Staples are left off.</p></div><div class="pad"></div></div>';
+      '<p class="hint">Scaled to the servings you planned, with leftovers counted on the day you cook. Staples are left off.</p>' + U.weekCost(start) + '</div><div class="pad"></div></div>';
     return html;
   };
   // Adding to the plan: pick the slot, then a recipe (or leftovers, or a note), and servings.
@@ -384,8 +397,15 @@
     var v = V(), html = '<div class="scroll" data-key="cooktab"><header class="page-top"><h1>Cook</h1></header>';
     var last = v.lastCook && S.get(v.lastCook.id);
     if (last) html += '<button class="card resume" data-act="cook" data-id="' + last.id + '" data-step="' + v.lastCook.step + '"><div class="thumb">' + U.cover(last) + '</div><span><small>Pick up where you left off</small><b>' + esc(last.title) + '</b><small class="mono">Step ' + (v.lastCook.step + 1) + ' of ' + last.steps.length + '</small></span>' + ic('next') + '</button>';
+    var tile = function (act, icon, t, sub) { return '<button class="ktile" data-act="' + act + '">' + ic(icon) + '<b>' + t + '</b><small>' + sub + '</small></button>'; };
+    var nl = HM.K.leftNow().length;
+    html += '<div class="ktiles">' + tile('timeline', 'clock', 'Meal timeline', 'Dishes ready together') + tile('bigt', 'timer', 'Big timers', 'Read across the room') +
+      tile('leftp', 'jar', 'Leftovers', nl ? nl + ' put away' : 'What\'s in the fridge') + tile('stats', 'spark', 'Your numbers', 'Cooks, streaks, favourites') + '</div>' +
+      '<button class="srow link-row card" data-act="tools">' + ic('grid') + '<span><b>Kitchen tools</b><small>Pans and ovens, done temperatures, cooking words, swaps</small></span>' + ic('next') + '</button>';
     var tms = db().timers.filter(function (t) { return !t.gone; });
-    if (tms.length) html += U.lbl('Timers') + '<div class="card">' + tms.map(HM.COOK.timerRow).join('') + '</div>';
+    if (tms.length) html += U.lbl('Timers', '<button class="link" data-act="bigt">' + ic('timer') + 'Big view</button>') + '<div class="card">' + tms.map(HM.COOK.timerRow).join('') + '</div>';
+    var lefts = HM.K.leftNow().filter(function (l) { return l.where === 'fridge'; });
+    if (lefts.length) html += U.lbl('In the fridge', '<button class="link" data-act="leftp">See all</button>') + '<div class="list">' + lefts.slice(0, 3).map(U.leftRow).join('') + '</div>';
     var today = S.planDay(S.day()).filter(function (e) { return e.rid; });
     if (today.length) html += U.lbl("Today's plan") + '<div class="list">' + today.map(function (e) { var r = S.get(e.rid); return r ? '<button class="lrow" data-act="open" data-id="' + r.id + '"><div class="thumb">' + U.cover(r) + '</div><div class="lr-b"><small>' + esc(e.slot) + '</small><b>' + esc(r.title) + '</b></div>' + ic('next') + '</button>' : ''; }).join('') + '</div>';
     var js = [];
@@ -488,22 +508,30 @@
       U.lbl('Cook Mode') + '<div class="card">' + row('Keep the screen on', 'While Cook Mode is open.', U.toggle(s.awake, 'set', ' data-k="awake"')) +
       row('Wave for the next step', 'Wave a hand over the top of the phone. Uses the sensor that dims the screen in calls.', U.toggle(s.wave, 'set', ' data-k="wave"')) +
       row('Voice commands', 'Say "next", "back", "start timer" or "how much butter". Uses the phone\'s own speech recognition.', U.toggle(s.voice, 'set', ' data-k="voice"')) +
-      row('Dim during long waits', 'Darkens the screen after 3 minutes untouched while a timer runs. Tap to wake.', U.toggle(s.dim, 'set', ' data-k="dim"')) + '</div>' +
-      U.lbl('Grocery') + '<div class="card">' + link('aisles', 'list', 'Aisle order', 'Match the way you walk your shop.') + link('pantry', 'jar', 'Pantry', 'Staples to leave off lists, and what you have.') + '</div>' +
+      row('Dim during long waits', 'Darkens the screen after 3 minutes untouched while a timer runs. Tap to wake.', U.toggle(s.dim, 'set', ' data-k="dim"')) +
+      row('Read steps aloud', 'Each step is read out as you reach it, in the phone\'s own voice.', U.toggle(s.speak, 'set', ' data-k="speak"')) +
+      row('Help with cooking words', 'Words like sear and fold are underlined in steps; tap one for a short guide.', U.toggle(s.techs !== false, 'set', ' data-k="techs"')) + '</div>' +
+      U.lbl('Grocery') + '<div class="card">' + link('aisles', 'list', 'Shops and aisle order', 'One or more shops, each in the order you walk it.') + link('pantry', 'jar', 'Pantry', 'Staples to leave off lists, and what you have.') +
+      link('prices', 'cart', 'Prices', 'What you pay, for recipe and week costs.') + '</div>' +
+      U.lbl('Kitchen') + '<div class="card">' + link('tools', 'grid', 'Kitchen tools', 'Pans and ovens, done temperatures, cooking words, swaps.') + link('leftp', 'jar', 'Leftovers', 'What is in the fridge and freezer.') + link('stats', 'spark', 'Your numbers', 'Cooks, streaks and favourites.') + '</div>' +
       U.lbl('Your recipes') + '<div class="card">' +
       link('exp_json', 'download', 'Save a backup', 'Everything, photos included, in one file. Opens again here.') +
       link('exp_md', 'text', 'Export as Markdown', 'A zip with a folder per recipe and its photo.') +
       link('exp_schema', 'file', 'Export as recipe data', 'Schema.org JSON, the format recipe websites use.') +
       link('exp_paprika', 'file', 'Export for Paprika', 'A .paprikarecipes file.') +
       link('imp_file', 'upload', 'Open a backup or recipe file', 'Adds what is in it; nothing here is replaced.') +
-      link('printall', 'print', 'Print a cookbook', 'All ' + n + ' recipes as a book, or save it as a PDF.') + '</div>' +
+      link('printall', 'print', 'Print a cookbook', 'All ' + n + ' recipes as a book, or save it as a PDF.') +
+      link('dupes', 'copy', 'Find duplicates', 'Recipes that look like the same dish, to merge.') + '</div>' +
       U.lbl('Sample recipes') + '<div class="card">' + (samples ? link('nosamples', 'trash', 'Remove the ' + samples + ' sample recipes', 'Your own recipes stay.') : link('samples', 'plus', 'Add the sample recipes back', '')) + '</div>' +
       U.lbl('About') + '<div class="card">' + link('help', 'info', 'How it works', 'A short guide to every part.') + link('whatsnew', 'spark', 'What\'s new', HM.NEWS ? HM.NEWS.title : '') +
       '<div class="srow"><span><b>Hearth &amp; Mise</b><small>Build ' + esc(HM.APP.build || 'dev') + '. Everything stays on this phone. No account, no ads, no tracking.</small></span></div></div><div class="pad"></div></div>';
   };
   U.aisles = function () {
-    var a = db().set.aisles;
-    return U.bar('Aisle order') + '<div class="scroll" data-key="aisles"><p class="hint pad-x">The grocery list follows this order, top to bottom.</p><div class="card">' + a.map(function (x, n) {
+    var a = db().set.aisles, st = HM.K.store(), stores = db().set.stores;
+    return U.bar('Shops and aisles') + '<div class="scroll" data-key="aisles"><div class="chips wrap pad-x">' + stores.map(function (x) { return '<button class="chip' + (x.id === st.id ? ' on' : '') + '" data-act="store" data-id="' + x.id + '">' + esc(x.name) + '</button>'; }).join('') +
+      '<button class="chip" data-act="storeadd">' + ic('plus') + 'Add a shop</button></div>' +
+      '<div class="card pad-card"><label class="fl">This shop\'s name<input class="field" data-in="storename" value="' + esc(st.name) + '"></label>' + (stores.length > 1 ? '<button class="link danger" data-act="storedel" data-id="' + st.id + '">Remove this shop</button>' : '') + '</div>' +
+      '<p class="hint pad-x">The grocery list follows this order, top to bottom. Each shop keeps its own order; pick the shop at the top of the grocery list.</p><div class="card">' + a.map(function (x, n) {
       return '<div class="srow"><span><b>' + esc(x) + '</b></span><span class="ud"><button class="round ghost sm" data-act="aisle" data-n="' + n + '" data-d="-1"' + (n ? '' : ' disabled') + ' aria-label="Up">' + ic('up') + '</button><button class="round ghost sm" data-act="aisle" data-n="' + n + '" data-d="1"' + (n < a.length - 1 ? '' : ' disabled') + ' aria-label="Down">' + ic('down') + '</button></span></div>';
     }).join('') + '</div><div class="pad-x"><button class="btn wide" data-act="aislereset">Back to the usual order</button></div><div class="pad"></div></div>';
   };
@@ -518,6 +546,10 @@
       sec('cal', 'Plan', ['Put recipes on days and meals. Leftovers can point at the meal they come from; that day then cooks more.', '"Add this week to the grocery list" adds everything at the planned servings.']) +
       sec('cart', 'Grocery list', ['Sorted by aisle in your shop\'s order (Settings, Aisle order). The same food from different recipes is added up: 2 tbsp + ¼ cup olive oil is 6 tbsp.', 'Staples in your pantry are left off. Press and hold an item to change it or move it.', 'The share button sends the list as text to Keep, messages or anywhere.']) +
       sec('history', 'Versions', ['Every edit is a new version. Version history shows what changed and lets you go back, or copy any version as a recipe of its own. "Make my own version" does the same from the menu.']) +
+      sec('grid', 'Kitchen tools', ['<b>Get ready</b> on a recipe lists what to chop, measure and get out before you start.', '<b>Meal timeline</b> (Cook tab) takes two or three recipes and a time to eat, and tells you when to start each step so everything is ready together. It can set a reminder for each dish.', 'Words like <b>sear</b> or <b>fold</b> are underlined in steps: tap one for a short guide. Steps that cook meat through show the done temperature.', 'Press and hold an ingredient to see <b>swaps</b> for when you are out of it.', '<b>Pans and ovens</b> works out how much to make for a different pan, and converts °F, °C, gas marks, air fryer and fan oven settings.', '<b>Baker\'s %</b> shows a bread or cake by weight against the flour, and scales it to the flour you have.']) +
+      sec('jar', 'Leftovers and food going off', ['When you finish cooking, say how many servings are left. They show on the Cook tab with how long they keep, and on the Library when they need eating.', 'Give pantry items a use-by date and the <b>Use it up</b> chip on the Library shows recipes that use them.']) +
+      sec('cart', 'Costs and shops', ['Add prices in Settings, Prices, or from any grocery item. Recipes then show about what a serving costs, and the plan shows the week.', 'Shops and aisles lets you keep more than one shop, each in its own aisle order. Pick the shop at the top of the grocery list.']) +
+      sec('spark', 'Your numbers and more', ['<b>Your numbers</b> shows how often you cook, your streak, most cooked and best rated, and a calendar of cooking days.', '<b>Nutrition</b> on a recipe is a rough estimate per serving from a built-in food table. It says which ingredients it could not count.', 'Plan shows favourites you <b>haven\'t had in a while</b>. Recipes show <b>more like this</b>, and tags are tappable.', 'Mark a recipe as a <b>family recipe</b> when editing it, with who it came from, its story and a photo of the card.', 'Settings, <b>Find duplicates</b> spots recipes that look like the same dish and merges them, keeping their cooks and notes.', '<b>Read steps aloud</b> (Settings, or Read in Cook Mode) reads each step in the phone\'s own voice. <b>Big timers</b> shows every timer large.']) +
       sec('download', 'Your data', ['Everything stays on this phone. Settings has a backup file, Markdown, Schema.org recipe data and a Paprika file. Print turns any recipe, collection or the whole book into a PDF or paper.']) +
       '<div class="pad"></div></div>';
   };

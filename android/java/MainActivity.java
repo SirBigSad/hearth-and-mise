@@ -28,6 +28,7 @@ import android.provider.MediaStore;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -227,7 +228,35 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         stopSensors();
         if (ears != null) { try { ears.destroy(); } catch (Throwable ignored) { } ears = null; }
+        stopReader();
+        if (voice != null) { try { voice.shutdown(); } catch (Throwable ignored) { } voice = null; }
         super.onDestroy();
+    }
+
+    // ---------- reading steps aloud ----------
+    private TextToSpeech voice;
+    private boolean voiceReady;
+    private String voiceWaiting;
+
+    private void say(String text) {
+        if (voice == null) {
+            voiceWaiting = text;
+            voice = new TextToSpeech(this, status -> {
+                voiceReady = status == TextToSpeech.SUCCESS;
+                if (voiceReady) {
+                    try { voice.setLanguage(java.util.Locale.getDefault()); } catch (Throwable ignored) { }
+                    if (voiceWaiting != null) { voice.speak(voiceWaiting, TextToSpeech.QUEUE_FLUSH, null, "step"); voiceWaiting = null; }
+                }
+            });
+            return;
+        }
+        if (!voiceReady) { voiceWaiting = text; return; }
+        try { voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "step"); } catch (Throwable ignored) { }
+    }
+
+    private void hush() {
+        voiceWaiting = null;
+        if (voice != null && voiceReady) try { voice.stop(); } catch (Throwable ignored) { }
     }
 
     /** Back closes whatever is open in the page first; from the Library it leaves the app. */
@@ -741,6 +770,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public String takeShared() { String s = shared; shared = null; return s == null ? "" : s; }
+
+        @JavascriptInterface public void speak(String text) { if (text != null && !text.isEmpty()) runOnUiThread(() -> say(text)); }
+
+        @JavascriptInterface public void hush() { runOnUiThread(() -> MainActivity.this.hush()); }
 
         @JavascriptInterface public void haptic(String kind) { runOnUiThread(() -> vibrate(kind)); }
 

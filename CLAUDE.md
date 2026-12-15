@@ -11,8 +11,9 @@ Small Town style (plain JavaScript in a WebView).
 - They use a phone, not a computer. Explain things in plain words. No jargon without a one-line explanation.
 - Pushing to `main` is the release. GitHub Actions builds the APK and posts it under Releases as `HearthAndMise.apk`
   ("Hearth & Mise build N"). They install from there. A branch builds too (Artifacts on the run) but posts nothing.
-- After a push, confirm the Actions run finished and say so. Say plainly what was and was not tested. Nothing has
-  been tested on a real phone yet: scanning, voice, wave, timer notifications, printing and sharing in are untested.
+- After a push, confirm the Actions run finished and say so. Say plainly what was and was not tested. Only opening the
+  app and importing a link have been tried on their phone. Scanning, voice, wave, reading aloud, timer
+  notifications, timeline reminders, printing and sharing in are untested on a real phone.
 - They like depth. When asked for ideas, give a list they can pick from, then build everything they pick.
 
 ## Layout
@@ -23,16 +24,19 @@ Plain JavaScript (ES5 style) in an Android WebView. No npm, no build step. Every
 (function (HM) { ... })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));
 ```
 
-Script order (`src/index.html`): data, parse, store, art, ui, cook, edit, news, app. `tests/check.js` loads data,
-parse, store, art and news in node.
+Script order (`src/index.html`): data, data2, parse, store, kitchen, art, ui, ui2, cook, edit, news, app.
+`tests/check.js` loads data, data2, parse, store, kitchen, art and news in node.
 
 | File | What it holds |
 | --- | --- |
 | `src/data.js` | `HM.D`: units, counts, densities (cup to grams), aisles and the words that sort food into them, staples, allergens, diets, moods for search, tag groups, the 8 sample recipes |
 | `src/parse.js` | `HM.P`: reading an ingredient line, amounts and fractions, scaling, US/metric, timers and temperatures in steps, adding amounts for the grocery list, allergens and diets, a recipe from pasted text, a recipe from a web page (JSON-LD, then microdata, then the page's words), the line diff for versions |
 | `src/store.js` | `HM.S`: the saved data `HM.db` and everything that changes it: recipes and versions (edit, revert, fork), notes, the cook journal, collections and smart rules, search, pantry, grocery list, meal plan, exports (backup, schema.org JSON, Markdown, Paprika, zip, gzip), opening files, `S.upgrade` for old saves |
+| `src/data2.js` | More of `HM.D` for the kitchen tools: cooking words (`techs`), swaps, pans, gas marks, done temperatures, sugar and frying stages, how long leftovers keep, grams per piece, a small food table for nutrition |
+| `src/kitchen.js` | `HM.K`, no screen code: grams, nutrition, baker's percentages, getting ready (`mise`), step times and the meal timeline, cooking words in steps (`techWrap`), swaps, pans and ovens, done temperatures, leftovers, use it up, prices and cost, shops, not made in a while, your numbers, more like this, duplicates and merging, text to read aloud |
 | `src/art.js` | `HM.Art`: line icons (`icon(name)`), the drawn covers for recipes without a photo, the logo |
 | `src/ui.js` | `HM.UI`: every screen and sheet as HTML strings: Library, recipe page, history, Grocery, Plan, Cook tab, Saved, collections, pantry, settings, aisles, How it works |
+| `src/ui2.js` | More of `HM.UI`: the screens and sheets for the kitchen tools (Get ready, Meal timeline, Kitchen tools, Pans and ovens, Done temperatures, Cooking words, Swaps, Big timers, Leftovers, Prices, Your numbers, Find duplicates) and the recipe page's new parts (family card, nutrition, cost line, tool chips, more like this) |
 | `src/cook.js` | `HM.COOK`: kitchen timers, Cook Mode (steps, drawer, done card), wave and voice commands, dimming |
 | `src/edit.js` | `HM.EDIT`: the add sheet, the edit page with live ingredient preview, import from a link, scanning, the journal sheet, printing (index card, page, cookbook) |
 | `src/news.js` | `HM.NEWS`: "New in this build". Give it a new `id` and items in every release; in node it prints the release notes |
@@ -59,7 +63,15 @@ cb('listen','denied'), `fetch(url)` → cb('fetch', {ok, html, url, code, why}),
 `pickPhoto('camera'|'gallery', purpose)` → cb('photo', {ok,id,purpose}), `ocr(photoId)` → cb('ocr', {ok,text}),
 `photoGet(id)`, `photoPut(id, b64)`, `saveFile(name, mime, b64)` → cb('saved', 'saved'|'cancel'|'fail'),
 `openFile()` → cb('file', text), `share(text, subject)`, `print(title, html)`, `openUrl(url)`, `notifAllowed()`,
-`askNotif()`. Photos live in files/photos/<id>.jpg and the page loads them as `photo/<id>.jpg`. The page is served
+`askNotif()`, `speak(text)` and `hush()` (the phone's text-to-speech, started on first use).
+
+`fetch` first asks for the page directly. If the site refuses (401, 403, 429...) or the page has no recipe data, it
+loads the page in a hidden 1x1 WebView (`readInBrowser`) like a phone browser would and sends back its HTML once
+recipe data appears (or after 12 s), giving up after 25 s with why 'blocked'.
+
+CI also runs `tests/launch.sh` on a virtual Android 14 phone (job `launch`): it installs the APK, opens it and fails
+if it crashes; its logs and a screenshot go to the `launch-log` branch. A release needs both build and launch to pass.
+The app also writes its own crash report on the phone and shows it, with Share, the next time it opens. Photos live in files/photos/<id>.jpg and the page loads them as `photo/<id>.jpg`. The page is served
 from `https://hearth.mise`. Package `com.sirbigsad.hearth`.
 
 The signing keystore `android/release.p12` is committed on purpose (the same one as the owner's other apps), so every
@@ -70,7 +82,7 @@ build installs over the last one. Do not replace it.
 ```
 for f in src/*.js; do node --check "$f"; done
 node tests/check.js     # the logic: parsing, scaling, units, timers, grocery, import, versions, collections, exports, old saves
-node tests/shots.js     # Playwright: 48 screens at 390x844, fails on any page error; pictures in tests/shots/
+node tests/shots.js     # Playwright: 78 screens at 390x844, fails on any page error; pictures in tests/shots/
 SHOTS_SIZE=360x640 SHOTS_PORT=8773 SHOTS_DIR=tests/shots-small node tests/shots.js
 ```
 

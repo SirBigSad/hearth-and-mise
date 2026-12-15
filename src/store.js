@@ -16,8 +16,9 @@
   // ---------- the database ----------
   S.blank = function () {
     return {
-      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], made: S.now(),
-      set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '' }
+      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, made: S.now(),
+      set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
+        stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [] }
     };
   };
   // A new kitchen: the sample recipes, three smart collections and the usual pantry staples.
@@ -41,11 +42,19 @@
   // Whatever was saved, made whole: fields added in later builds get their defaults, broken bits are dropped.
   S.upgrade = function (db) {
     if (!db || typeof db !== 'object' || !Array.isArray(db.recipes)) return null;
-    var b = S.blank();
+    var b = S.blank(), hadStores = db.set && Array.isArray(db.set.stores) && db.set.stores.length;
+    if (!db.set || typeof db.set !== 'object') db.set = {};
     Object.keys(b).forEach(function (k) { if (db[k] == null) db[k] = b[k]; });
     Object.keys(b.set).forEach(function (k) { if (db.set[k] == null) db.set[k] = b.set[k]; });
     // Aisles: keep your order, add any new ones at the end.
     D.aisles.forEach(function (a) { if (db.set.aisles.indexOf(a) < 0) db.set.aisles.push(a); });
+    // Shops came later: the one shop you had keeps your aisle order.
+    if (!hadStores) db.set.stores = [{ id: 's1', name: 'My shop', aisles: db.set.aisles.slice() }], db.set.store = 's1';
+    db.set.stores.forEach(function (st) { D.aisles.forEach(function (a) { if (st.aisles.indexOf(a) < 0) st.aisles.push(a); }); });
+    if (!db.set.stores.some(function (st) { return st.id === db.set.store; })) db.set.store = db.set.stores[0].id;
+    if (!Array.isArray(db.left)) db.left = [];
+    if (!db.prices || typeof db.prices !== 'object' || Array.isArray(db.prices)) db.prices = {};
+    if (!Array.isArray(db.set.notDup)) db.set.notDup = [];
     db.recipes = db.recipes.filter(function (r) { return r && r.id && Array.isArray(r.ings) && Array.isArray(r.steps); });
     db.recipes.forEach(function (r) {
       ['tags', 'journal', 'vers'].forEach(function (k) { if (!Array.isArray(r[k])) r[k] = []; });
@@ -107,7 +116,7 @@
       prep: +f.prep || 0, cook: +f.cook || 0, serves: +f.serves || 4, yieldUnit: f.yieldUnit || '', course: f.course || '',
       cuisine: f.cuisine || '', tags: (f.tags || []).slice(), photo: f.photo || '', img: f.image || '', art: f.art || '',
       fav: false, rating: 0, created: S.now(), updated: S.now(), ings: S.buildIngs(f.ings), steps: S.buildSteps(f.steps),
-      notes: {}, journal: [], vers: [], cooked: 0, forkOf: f.forkOf || ''
+      notes: {}, journal: [], vers: [], cooked: 0, forkOf: f.forkOf || '', family: f.family || null
     };
     if (src && src.scan) r.scan = src.scan;
     r.vers.push({ n: 1, at: r.created, why: why || 'First saved', snap: S.snap(r) });
@@ -126,6 +135,7 @@
     if (f.ings) r.ings = S.buildIngs(f.ings, r.ings);
     if (f.steps) r.steps = S.buildSteps(f.steps, r.steps);
     if (f.photo !== undefined) r.photo = f.photo;
+    if (f.family !== undefined) r.family = f.family;
     var after = S.snap(r);
     if (JSON.stringify(after) === before) return false;
     r.updated = S.now();

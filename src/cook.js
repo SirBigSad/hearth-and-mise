@@ -9,6 +9,12 @@
   // ---------- timers ----------
   // A timer: { id, label, rid, total (ms), end (time it rings) or left (ms, when paused), rang, gone }.
   C.left = function (t) { return t.left != null ? t.left : Math.max(0, t.end - Date.now()); };
+  // A recipe's name cut to a few words for a timer, never ending on "with" or "and".
+  C.shortName = function (t) {
+    var w = String(t || '').split(' ').slice(0, 4);
+    while (w.length > 1 && /^(with|and|&|of|the|in|a|on|for)$/i.test(w[w.length - 1])) w.pop();
+    return w.join(' ').replace(/[,:;\-–]+$/, '');
+  };
   C.start = function (sec, label, rid, key) {
     var ts = db().timers;
     // The same step's timer again: bring it back instead of starting a second one.
@@ -66,6 +72,7 @@
       }
     } catch (e) { }
     HM.APP.toast(t.label + ': time is up', 'timer');
+    if (db().set.speak) HM.APP.speak('Time is up: ' + t.label);
     C.sync();
   };
   C.pill = function (t) {
@@ -82,7 +89,7 @@
   C.sheet = function () {
     var ts = db().timers.filter(function (t) { return !t.gone; });
     var quick = [1, 3, 5, 10, 15, 30, 60];
-    return '<div class="sh-h"><h2>Timers</h2></div><div class="sh-b">' + (ts.length ? ts.map(C.timerRow).join('') : '<p class="hint">No timers running. Tap any time in a step, or start one here.</p>') +
+    return '<div class="sh-h"><h2>Timers</h2><button class="link" data-act="bigt">' + ic('timer') + 'Big view</button></div><div class="sh-b">' + (ts.length ? ts.map(C.timerRow).join('') : '<p class="hint">No timers running. Tap any time in a step, or start one here.</p>') +
       '<div class="lbl"><span>New timer</span></div><div class="chips wrap">' + quick.map(function (m) { return '<button class="chip" data-act="tquick" data-v="' + m + '">' + (m < 60 ? m + ' min' : '1 hour') + '</button>'; }).join('') + '</div></div>';
   };
 
@@ -93,11 +100,20 @@
     V().lastCook = { id: r.id, step: V().cook.step };
     HM.APP.awake(true);
     C.sensors(true);
+    C.say();
+  };
+  // Read the step out, when that's on.
+  C.say = function (force) {
+    var c = C.state(), r = c && S.get(c.id);
+    if (!r || c.done || (!force && !db().set.speak)) return;
+    var sc = U.scaleOf(r);
+    HM.APP.speak('Step ' + (c.step + 1) + '. ' + HM.K.speakText(r, c.step, sc.f, sc.sys));
   };
   C.close = function () {
     var c = V().cook;
     if (c && !c.done) V().lastCook = { id: c.id, step: c.step };
     V().cook = null;
+    HM.APP.hush();
     HM.APP.awake(false);
     C.sensors(false);
   };
@@ -115,6 +131,7 @@
     else if (n >= 0) { c.step = n; V().lastCook = { id: r.id, step: n }; HM.APP.buzz('tick'); }
     else { HM.APP.buzz('reject'); return; }
     c.drawer = false;
+    if (c.done) HM.APP.hush(); else C.say();
     HM.APP.render();
   };
   C.page = function () {
@@ -128,7 +145,9 @@
     if (c.done) {
       body = '<div class="ck-done"><div class="ck-cover">' + U.cover(r) + '</div><h2>Nicely done.</h2><p>How did it turn out?</p>' + U.stars(c.rating, 'ckstar', true) +
         '<textarea class="field dark" data-f="cknote" rows="3" placeholder="What would you change next time?">' + esc(c.note || '') + '</textarea>' +
-        '<div class="row-btns"><button class="btn dark" data-act="ckphoto">' + ic('camera') + (c.photo ? 'Photo added' : 'Add a photo') + '</button></div></div>';
+        '<div class="row-btns"><button class="btn dark" data-act="ckphoto">' + ic('camera') + (c.photo ? 'Photo added' : 'Add a photo') + '</button></div>' +
+        '<div class="sc-row ckleft"><span class="sc-l">Leftovers to put away</span><div class="stepper dark"><button data-act="ckleft" data-d="-1" aria-label="Fewer">' + ic('minus') + '</button><b class="mono">' + (c.left || 0) + '</b><button data-act="ckleft" data-d="1" aria-label="More">' + ic('plus') + '</button></div></div>' +
+        '<p class="faint small">' + (c.left ? 'Keeps about ' + HM.K.keepDays(r.title + ' ' + r.tags.join(' ') + ' ' + (r.course || '')) + ' days in the fridge. You\'ll see it on the Cook tab.' : 'Servings left over go on the Cook tab with how long they keep.') + '</p></div>';
     } else {
       var s = r.steps[c.step], used = P.stepIngs(s.text, r.ings), checks = V().checks[r.id] || {};
       var chips = used.map(function (i) {
@@ -137,11 +156,13 @@
       }).join('');
       body = '<div class="ck-step" data-swipe="ck">' + (s.sec ? '<div class="ck-sec">' + esc(s.sec) + '</div>' : '') +
         (chips ? '<div class="ck-chips">' + chips + '</div>' : '') +
-        '<p class="ck-text">' + P.stepHTML(s.text, r.ings, sc.f, sc.sys, { id: r.id + '-' + c.step, label: r.title.split(' ').slice(0, 4).join(' ') + ', step ' + (c.step + 1) }) + '</p>' +
+        '<p class="ck-text">' + (function () { var h = P.stepHTML(s.text, r.ings, sc.f, sc.sys, { id: r.id + '-' + c.step, label: C.shortName(r.title) + ', step ' + (c.step + 1) }); return db().set.techs !== false ? HM.K.techWrap(h) : h; })() + '</p>' +
+        (HM.K.doneFor(r, s.text) ? U.doneChip(HM.K.doneFor(r, s.text)) : '') +
         (r.notes[s.id] ? '<p class="mynote dark">' + ic('note') + esc(r.notes[s.id]) + '</p>' : '') + '</div>';
     }
     var s2 = db().set, tools = c.done ? '' : '<div class="ck-tools"><button class="ckt" data-act="ckdrawer">' + ic('list') + 'Ingredients</button>' +
       '<button class="ckt' + (s2.wave ? ' on' : '') + '" data-act="ckwave">' + ic('wave') + 'Wave</button><button class="ckt' + (s2.voice ? ' on' : '') + '" data-act="ckvoice">' + ic('mic') + 'Voice</button>' +
+      '<button class="ckt' + (s2.speak ? ' on' : '') + '" data-act="ckspeak">' + ic('speak') + 'Read</button>' +
       '<button class="ckt" data-act="timers">' + ic('timer') + 'Timers</button></div>';
     var foot = '<footer class="ck-foot"><button class="btn dark big" data-act="ckgo" data-d="-1"' + (c.step === 0 && !c.done ? ' disabled' : '') + '>' + (c.done ? 'Back' : 'Previous') + '</button>' +
       (c.done ? '<button class="btn primary big" data-act="ckfinish">Save to journal</button>' : '<button class="btn primary big" data-act="ckgo" data-d="1">' + (c.step === n - 1 ? 'Finish' : 'Next Step') + '</button>') + '</footer>';
@@ -156,6 +177,7 @@
     if (!r) return;
     var note = document.querySelector('[data-f="cknote"]');
     S.cooked(r, { rating: c.rating, text: note ? note.value : c.note, photo: c.photo || '', serves: U.scaleOf(r).serves });
+    if (c.left) HM.K.leftAdd({ rid: r.id, serves: c.left });
     V().checks[r.id] = {};
     C.close();
     HM.APP.toast('Saved to your cook journal', 'check');
@@ -171,15 +193,15 @@
     setTimeout(function () { V().heard = ''; HM.APP.render(); }, 2500);
     if (/^(next|next step|go on|continue|forward|done)\b/.test(t)) return C.go(1);
     if (/^(back|step back|previous|go back|last step)\b/.test(t)) return C.go(-1);
-    if (/(repeat|again|read)/.test(t)) return HM.APP.render();
+    if (/(repeat|again|read)/.test(t)) { C.say(true); return HM.APP.render(); }
     var m = t.match(/(?:start|set)?\s*(?:a\s+)?(\w+(?:[.,]\d+)?)\s*(minute|min|second|sec|hour)s?\s*timer|timer\s*(?:for\s*)?(\w+)\s*(minute|min|second|sec|hour)s?/);
     if (m) {
       var num = m[1] || m[3], unit = m[2] || m[4], v = P.num(num) != null ? P.num(num) : HM.D.numWords[num];
-      if (v) { C.start(Math.round(v * (/^h/.test(unit) ? 3600 : /^s/.test(unit) ? 1 : 60)), r.title.split(' ').slice(0, 4).join(' '), r.id); HM.APP.toast('Timer started: ' + v + ' ' + unit + (v === 1 ? '' : 's'), 'timer'); return HM.APP.render(); }
+      if (v) { C.start(Math.round(v * (/^h/.test(unit) ? 3600 : /^s/.test(unit) ? 1 : 60)), C.shortName(r.title), r.id); HM.APP.toast('Timer started: ' + v + ' ' + unit + (v === 1 ? '' : 's'), 'timer'); return HM.APP.render(); }
     }
     if (/start (the )?timer/.test(t)) {
       var tm = P.timers(r.steps[c.step].text)[0];
-      if (tm) { C.start(tm.sec, r.title.split(' ').slice(0, 4).join(' ') + ', step ' + (c.step + 1), r.id, r.id + '-' + c.step + '-0'); return HM.APP.render(); }
+      if (tm) { C.start(tm.sec, C.shortName(r.title) + ', step ' + (c.step + 1), r.id, r.id + '-' + c.step + '-0'); return HM.APP.render(); }
     }
     var hm = t.match(/how (?:much|many)\s+(.+?)\??$/);
     if (hm) {
