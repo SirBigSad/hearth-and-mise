@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
+        catchCrashes();
         super.onCreate(b);
         if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) takeShare(getIntent());
         if (b != null) photoFor = b.getString("photoFor", "");
@@ -119,7 +120,49 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new Client(true));
         web.loadUrl(ORIGIN + "/index.html");
-        Timers.channels(this);
+        try { Timers.channels(this); } catch (Throwable ignored) { }
+        showLastCrash();
+    }
+
+    // ---------- if the app ever closes by itself ----------
+
+    /** Keep what went wrong in crash.txt before Android closes the app, so it can be shown and shared next time. */
+    private void catchCrashes() {
+        final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        final File f = new File(getFilesDir(), "crash.txt");
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                java.io.StringWriter w = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(w));
+                String head = "Hearth & Mise " + Build.MANUFACTURER + " " + Build.MODEL + " Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")\n";
+                write(f, null, (head + w).getBytes(StandardCharsets.UTF_8));
+            } catch (Throwable ignored) { }
+            if (before != null) before.uncaughtException(t, e);
+        });
+    }
+
+    /** The app closed by itself last time: say so, and offer to share what went wrong. */
+    private void showLastCrash() {
+        final File f = new File(getFilesDir(), "crash.txt");
+        if (!f.exists()) return;
+        String text;
+        try (FileInputStream in = new FileInputStream(f)) { text = new String(readAll(in, 200000), StandardCharsets.UTF_8); } catch (Throwable e) { text = ""; }
+        f.delete();
+        if (text.isEmpty()) return;
+        final String report = text.length() > 6000 ? text.substring(0, 6000) : text;
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Hearth & Mise closed by itself last time")
+                    .setMessage("This is what went wrong. Share it so it can be fixed.\n\n" + (report.length() > 1500 ? report.substring(0, 1500) + "…" : report))
+                    .setPositiveButton("Share", (d, w) -> {
+                        try {
+                            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report);
+                            startActivity(Intent.createChooser(i, "Share the error"));
+                        } catch (Exception ignored) { }
+                    })
+                    .setNegativeButton("Close", null)
+                    .show();
+        } catch (Throwable ignored) { }
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
