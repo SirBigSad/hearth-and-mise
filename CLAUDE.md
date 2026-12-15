@@ -25,8 +25,8 @@ Plain JavaScript (ES5 style) in an Android WebView. No npm, no build step. Every
 (function (HM) { ... })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));
 ```
 
-Script order (`src/index.html`): data, data2, data3, data4, parse, store, kitchen, learn, kroger, week, art, ui, ui2, ui3, ui4, cook, edit, news, app.
-`tests/check.js` loads data, data2, data3, data4, parse, store, kitchen, learn, kroger, week, art and news in node.
+Script order (`src/index.html`): data, data2, data3, data4, data5, parse, store, kitchen, learn, kroger, week, guard, art, ui, ui2, ui3, ui4, ui5, cook, edit, news, app.
+`tests/check.js` loads data, data2, data3, data4, data5, parse, store, kitchen, learn, kroger, week, guard, art and news in node.
 
 | File | What it holds |
 | --- | --- |
@@ -35,17 +35,20 @@ Script order (`src/index.html`): data, data2, data3, data4, parse, store, kitche
 | `src/store.js` | `HM.S`: the saved data `HM.db` and everything that changes it: recipes and versions (edit, revert, fork), notes, the cook journal, collections and smart rules, search, pantry, grocery list, meal plan, exports (backup, schema.org JSON, Markdown, Paprika, zip, gzip), opening files, `S.upgrade` for old saves |
 | `src/data2.js` | More of `HM.D` for the kitchen tools: cooking words (`techs`), swaps, pans, gas marks, done temperatures, sugar and frying stages, how long leftovers keep, grams per piece, a small food table for nutrition |
 | `src/kitchen.js` | `HM.K`, no screen code: grams, nutrition, baker's percentages, getting ready (`mise`), step times and the meal timeline, cooking words in steps (`techWrap`), swaps, pans and ovens, done temperatures, leftovers, use it up, prices and cost (each price keeps its old ones in `hist`; `K.priceTrend`), shops, not made in a while, your numbers, more like this, duplicates and merging, text to read aloud |
-| `src/data3.js` | Teaching content in `HM.D`: the 10 easy recipes (`D.easy`), lessons, step tips, "Something went wrong" fixes, knife cuts, measuring, heat, food safety, the starter kit, the ingredient guide (`D.ingInfo`) |
+| `src/data3.js` | Teaching content in `HM.D`: the first 10 easy recipes (`D.easy`; data5 adds six more), lessons, step tips, "Something went wrong" fixes, knife cuts, measuring, heat, food safety, the starter kit, the ingredient guide (`D.ingInfo`) |
 | `src/data4.js` | `D.taste` (how it tasted: a fix now and one for next time) and `D.looks` (what done looks like: steak, chicken, eggs, pasta, rice, onions and more, each with a drawing recipe) |
-| `src/learn.js` | `HM.L`, beginner help: `L.on()` (`set.beginner`), how hard a recipe is (`L.level`), Before you start, step tips, splitting a step into small parts (`L.split`), While you wait, lessons and their progress, adding the easy recipes to older kitchens once (`L.addEasy`) |
+| `src/data5.js` | Fewer mistakes, words only: common mistakes by kind of dish (`dishTips`, specific first), steps where order matters (`orderTips`), don't walk away (`watch`), a check before the next step (`checks`), what to take out ahead (`ahead`), waits that surprise (`surprise`), baking problems (`bakeFixes`), what counts as sour for soda (`acidic`), `altitude`, `panKinds`, the oops words (`oops`), swaps that fail in baking (`swapRisk`), `season`, `science`, four more looks (creaming, peaks, caramel, rising) and the six baking lesson recipes (`v2: true`) with lessons 11 to 16. Loads after data3 and data4: it adds to `D.looks`, `D.easy` and `D.lessons` |
+| `src/learn.js` | `HM.L`, beginner help: `L.on()` (`set.beginner`), how hard a recipe is (`L.level`), Before you start, step tips, splitting a step into small parts (`L.split`), While you wait, lessons and their progress, adding each batch of easy recipes to older kitchens once (`L.addEasy`, keys kept in `set.easyKeys`) |
 | `src/kroger.js` | `HM.KR`: Kroger prices through Kroger's free developer API. One request at a time (`KR.req`/`KR.answer`), sign-in token, stores near a zip, product search, matching a product to an ingredient (`fit`), turning its size into an amount, saving prices through `K.priceSet`, the daily sale check on what you cook (`checkSales`, kept in `db.sales`, started 4 s after opening), and cheaper picks per unit (`cheaper`) |
 | `src/week.js` | `HM.W`, no screen code: which recipes are dinner, dinner roulette, filling the week (variety, fresh food used twice, the budget), the weekly budget and spend, the grocery list's total in whole packages, how it tasted last time, which look a step is about, the cooking diary, the year in review. Luck comes from `W.rnd` (tests replace it) |
+| `src/guard.js` | `HM.G`, no screen code: `G.on()` (`set.guards`), is it baking or the oven (a Dutch oven is not), the recipe check-up (foods in steps not listed, ingredients never used, no oven temperature, no amount, "divided", baking soda and powder), take out ahead, surprises, do I have enough (pantry `amt`), grams for baking (`G.show`, `set.bakeGrams`), scaling notes, high altitude (`set.alt`, feet), the pan (`set.pan`), read it all first, order, watch and check for a step, the oops notebook (`r.oops` = [{id, step, what, text, at, fixed}]), last time (`G.second`), swap risks |
 | `src/art.js` | `HM.Art`: line icons (`icon(name)`), the drawn covers for recipes without a photo, the logo |
 | `src/ui.js` | `HM.UI`: every screen and sheet as HTML strings: Library, recipe page, history, Grocery, Plan, Cook tab, Saved, collections, pantry, settings, aisles, How it works |
 | `src/ui2.js` | More of `HM.UI`: the screens and sheets for the kitchen tools (Get ready, Meal timeline, Kitchen tools, Pans and ovens, Done temperatures, Cooking words, Swaps, Big timers, Leftovers, Prices, Your numbers, Find duplicates) and the recipe page's new parts (family card, nutrition, cost line, tool chips, more like this) |
 | `src/ui3.js` | More of `HM.UI` for beginners and Kroger: Learn to cook, lessons, the guides, ingredient sheets, the starter kit, Something went wrong, level chips, Before you start, step tips, Kroger setup and the price picker |
 | `src/ui4.js` | More of `HM.UI`: taste chips and the "last time" card, the done drawings and pages, roulette, the budget bar and Fill the week sheet, the grocery total, Kroger sales and cheaper picks, price history, the diary, the year, and `U.drawCard` (a recipe as a PNG on a canvas) |
-| `src/cook.js` | `HM.COOK`: kitchen timers, Cook Mode (steps, drawer, done card), wave and voice commands, dimming |
+| `src/ui5.js` | More of `HM.UI` for fewer mistakes: the "Check before you start" card (`V.gopen`), Read it all first (shown once per recipe per session from Start Cook Mode, `V.readSeen`), the last-time card, scaling and baking notes, ingredient tags (soda, not powder), step warnings and oops reminders, Cook Mode's step timers and "Before you go on" check (`U.gate`), the oops sheet and Mistake notebook, Cooking/Baking problems (`V.fixtab`), Seasoning, Why it works, Baking right (pan, altitude), swaps with baking risks, the settings section. ui5 replaces ui2's `swapHTML`/`swapList` and ui3's `fixesList`/`fixesSheet`/`fixesP` |
+| `src/cook.js` | `HM.COOK`: kitchen timers, Cook Mode (steps, drawer, done card, the check before the next step `c.ask`/`c.asked`), wave and voice commands, dimming, starting a step's timer by itself (`set.autoTimer`), and the one-minute "back to the stove" timer when you leave the app on a watch step (`C.away`/`C.back`) |
 | `src/edit.js` | `HM.EDIT`: the add sheet, the edit page with live ingredient preview, import from a link, scanning, the journal sheet, printing (index card, page, cookbook) |
 | `src/news.js` | `HM.NEWS`: "New in this build". Give it a new `id` and items in every release; in node it prints the release notes |
 | `src/app.js` | `HM.APP`: view state `HM.V`, the Native bridge and its browser stand-ins, answers from the phone (`CB`), saving, navigation and Back, drawing, the `ACT` map of every tap, long presses (`HOLD`), typing (`IN`) |
@@ -94,7 +97,7 @@ build installs over the last one. Do not replace it.
 ```
 for f in src/*.js; do node --check "$f"; done
 node tests/check.js     # the logic: parsing, scaling, units, timers, grocery, import, versions, collections, exports, old saves
-node tests/shots.js     # Playwright: about 130 screens, and tests/shots/card-full.png (a recipe card) at 390x844, fails on any page error; pictures in tests/shots/
+node tests/shots.js     # Playwright: about 175 screens, and tests/shots/card-full.png (a recipe card) at 390x844, fails on any page error; pictures in tests/shots/
 SHOTS_SIZE=360x640 SHOTS_PORT=8773 SHOTS_DIR=tests/shots-small node tests/shots.js
 ```
 

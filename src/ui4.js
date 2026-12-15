@@ -101,6 +101,32 @@
       return '<path d="' + d + '" stroke="' + c + '" stroke-width="13" fill="none" stroke-linecap="round"/><path d="' + d + '" stroke="#fff" stroke-width="2" stroke-dasharray="3 7" fill="none" opacity=".6"/>';
     }
   };
+  // Creaming, whipping, sugar and dough.
+  PICS.cream = function (c, fluffy) {
+    var out = '<path d="M10 30h80l-8 30c-1 4-4 6-8 6H26c-4 0-7-2-8-6z" fill="#8E8A85"/><ellipse cx="50" cy="30" rx="40" ry="10" fill="#6F6A65"/>';
+    if (fluffy) return out + '<path d="M18 30c4-10 12-14 20-10 4-8 16-8 20 0 8-4 18 0 22 10z" fill="' + c + '"/><path d="M30 24c4-3 8-3 12 0M54 22c4-3 8-3 12 0" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/>';
+    return out + '<ellipse cx="50" cy="30" rx="34" ry="7" fill="' + c + '"/>' + [[34, 29], [44, 31], [56, 28], [64, 31], [40, 27], [58, 32]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.6" fill="#C9A23A"/>'; }).join('');
+  };
+  PICS.peak = function (c, stage) {
+    var out = '<path d="M47 4h6v26h-6z" fill="#9A938C"/><path d="M40 30h20l-3 12H43z" fill="#B5AEA6"/>';
+    if (stage === 0) out += '<path d="M42 42c-4 8 0 14 8 14s12-6 8-12c-2 4-6 6-10 4s-4-6-6-6z" fill="' + c + '" stroke="#E6DCC8" stroke-width="1.6"/>';
+    else if (stage === 1) out += '<path d="M42 42l4 22h8l4-22z" fill="' + c + '" stroke="#E6DCC8" stroke-width="1.6"/>';
+    else out += '<path d="M40 42c-4 6-2 16 10 18 12-2 14-12 10-18z" fill="' + c + '" stroke="#E6DCC8" stroke-width="1.6"/>' + [[44, 48], [52, 46], [56, 54], [46, 55], [50, 51]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.2" fill="#E9DDB8"/>'; }).join('');
+    return out;
+  };
+  PICS.caramel = function (c, stage) {
+    var out = '<ellipse cx="50" cy="42" rx="40" ry="22" fill="#3A3633"/><ellipse cx="50" cy="40" rx="33" ry="17" fill="' + c + '"/>';
+    if (stage === 0) out += '<circle cx="40" cy="38" r="3" fill="#fff" opacity=".6"/><circle cx="56" cy="42" r="2.4" fill="#fff" opacity=".6"/><circle cx="48" cy="34" r="2" fill="#fff" opacity=".6"/>';
+    if (stage === 3) out += '<path d="M40 18c-4-6 4-8 0-14M56 18c-4-6 4-8 0-14" stroke="#9A938C" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+    else out += '<ellipse cx="44" cy="35" rx="10" ry="3" fill="#fff" opacity=".25"/>';
+    return out;
+  };
+  PICS.rise = function (c, stage) {
+    var out = '<path d="M14 34h72l-6 28c-1 4-4 6-8 6H28c-4 0-7-2-8-6z" fill="#B9A792"/>';
+    if (stage === 0) return out + '<ellipse cx="50" cy="36" rx="22" ry="9" fill="' + c + '"/>';
+    if (stage === 1) return out + '<path d="M16 36c0-18 16-28 34-28s34 10 34 28z" fill="' + c + '"/><circle cx="58" cy="22" r="4" fill="#CDB98E"/>';
+    return out + '<path d="M16 36c2-8 10-12 18-10 4-8 24-8 30 0 8-2 18 2 20 10z" fill="' + c + '"/><path d="M30 30c6 3 14 3 20 0M54 30c5 2 10 2 14 0" stroke="#CDB98E" stroke-width="2" fill="none"/>';
+  };
   U.lookPic = function (pic) { return '<svg class="lpic" viewBox="0 0 100 72" aria-hidden="true">' + (PICS[pic[0]] ? PICS[pic[0]](pic[1], pic[2]) : '') + '</svg>'; };
   U.lookHTML = function (l) {
     return '<p class="hint">' + esc(l.why) + '</p><div class="looks">' + l.items.map(function (x) {

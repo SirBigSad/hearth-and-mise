@@ -433,6 +433,8 @@
     for (var i = 0; i < rs.length; i++) for (var j = i + 1; j < rs.length; j++) {
       var a = rs[i], b = rs[j];
       if (skip.indexOf(K.pairKey(a, b)) >= 0) continue;
+      // Two of the app's own recipes are different on purpose (a lesson's cookies and the sample cookies).
+      if (a.sample && b.sample && a.sample !== b.sample) continue;
       var t = overlap(words(a.title), words(b.title)), g = overlap(K.keysOf(a), K.keysOf(b)), big = Math.min(K.keysOf(a).length, K.keysOf(b).length) >= 3;
       var same = a.title.toLowerCase().trim() === b.title.toLowerCase().trim() || (t >= 0.6 && (g >= 0.5 || !big)) || (big && g >= 0.8);
       if (same) out.push({ a: a, b: b, why: a.title.toLowerCase().trim() === b.title.toLowerCase().trim() ? 'Same name' : g >= 0.8 ? 'Almost the same ingredients' : 'Similar names and ingredients' });

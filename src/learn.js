@@ -145,14 +145,21 @@
     S.changed();
     return r;
   };
-  // Older kitchens get the easy recipes once.
+  // Older kitchens get the easy recipes once, and each later batch of lesson recipes once too.
   L.addEasy = function () {
-    var d = db();
-    if (d.set.easyIn) return 0;
+    var d = db(), seen = Array.isArray(d.set.easyKeys) ? d.set.easyKeys : [];
+    // Kitchens from before the list: the first batch was already offered.
+    if (d.set.easyIn && !seen.length) seen = D.easy.filter(function (x) { return !x.v2; }).map(function (x) { return x.key; });
     var n = 0;
-    D.easy.forEach(function (x) { if (!L.recipeFor(x.key)) { d.recipes.push(S.sampleRecipe(x)); n++; } });
+    D.easy.forEach(function (x) {
+      if (seen.indexOf(x.key) >= 0) return;
+      seen.push(x.key);
+      if (!L.recipeFor(x.key)) { d.recipes.push(S.sampleRecipe(x)); n++; }
+    });
+    var changed = !d.set.easyIn || seen.length !== (d.set.easyKeys || []).length;
     d.set.easyIn = true;
-    S.changed();
+    d.set.easyKeys = seen;
+    if (changed) S.changed();
     return n;
   };
 })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));

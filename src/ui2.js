@@ -60,7 +60,7 @@
       srow('timeline', 'clock', 'Meal timeline', 'Cook two or three dishes and have them ready together.') + '</div>' +
       U.lbl('Guides') + '<div class="card">' + srow('cuts', 'grid', 'Knife cuts', 'Chop, dice, mince, slice, and holding the knife safely.') + srow('measure', 'scale', 'Measuring', 'Teaspoon or tablespoon, cups, flour, a pinch.') +
       srow('heat', 'flame', 'Heat', 'Low to high, and how to tell a pan is hot.') + srow('ingguide', 'leaf', 'Ingredients', 'What it is and where it is in the store.') +
-      srow('looksp', 'eye', 'What done looks like', 'Steak, chicken, eggs, pasta, onions and more, drawn.') + srow('safety', 'therm', 'Food safety', 'Raw meat, cooked temperatures, leftovers.') + srow('kit', 'pot', 'Starter kitchen', 'The tools and pantry basics worth having.') + '</div><div class="pad"></div></div>';
+      srow('looksp', 'eye', 'What done looks like', 'Steak, chicken, eggs, pasta, onions and more, drawn.') + srow('safety', 'therm', 'Food safety', 'Raw meat, cooked temperatures, leftovers.') + srow('kit', 'pot', 'Starter kitchen', 'The tools and pantry basics worth having.') + U.guardGuides() + '</div><div class="pad"></div></div>';
   };
 
   // ---------- pans and ovens ----------

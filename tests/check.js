@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'data4', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'data5', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -226,7 +226,7 @@ ok(up.left && up.prices && up.set.stores.length === 1 && up.set.stores[0].aisles
 var LL = HM.L, KR = HM.KR;
 HM.db = S.fresh();
 ok(HM.db.set.beginner === true && LL.on(), 'beginner help on at first');
-ok(LL.lessons().length === 10 && LL.lessons().every(function (x) { return x.r; }), 'every lesson has its recipe');
+ok(LL.lessons().length === 16 && LL.lessons().every(function (x) { return x.r; }), 'every lesson has its recipe');
 ok(HM.D.easy.every(function (x) { var r = LL.recipeFor(x.key); return r && LL.level(r).n === 1; }), 'lesson recipes are easy', HM.D.easy.map(function (x) { return LL.level(LL.recipeFor(x.key)).word; }));
 var boule = HM.db.recipes.filter(function (r) { return r.sample === 'boule'; })[0];
 ok(LL.level(boule).n >= 2, 'yeast bread is not easy', LL.level(boule));
@@ -403,6 +403,68 @@ var asyncDone2 = asyncDone.then(function () {
     });
   });
 });
+
+// ---------- fewer mistakes ----------
+(function () {
+  var G = HM.G, keepDb = HM.db;
+  HM.db = S.fresh();
+  var mk2 = function (title, ings, steps, o) { var r = S.make(Object.assign({ title: title, ings: ings, steps: steps }, o || {}), { type: 'typed' }, 'Typed'); HM.db.recipes.push(r); return r; };
+  var bad = mk2('Test muffins', ['1 cup all-purpose flour', '2 tsp baking soda', '1 cup milk', '1 egg', '1 tsp vanilla extract', '1 cup raisins'],
+    ['Mix the flour, soda and milk. Beat in the butter and the egg.', 'Stir in the vanilla.', 'Bake until golden.'], { course: 'Baking' });
+  var cu = G.checkup(bad), txt = cu.map(function (c) { return c.text; }).join(' | ');
+  ok(G.isBaking(bad), 'a recipe with flour, soda and the oven is baking');
+  ok(/mention butter/.test(txt), 'butter in the steps but not the ingredients', txt);
+  ok(/raisins/i.test(txt) && !/vanilla/i.test(txt), 'raisins never used; vanilla is', txt);
+  ok(/no temperature/.test(txt), 'oven with no temperature', txt);
+  ok(/a lot of baking soda/.test(txt) && /something sour/.test(txt), 'too much soda, and nothing sour', txt);
+  var good = HM.L.recipeFor('easy-cake');
+  ok(!G.checkup(good).some(function (c) { return c.kind === 'warn'; }), 'the lesson cake passes its check-up', G.checkup(good));
+  ok(HM.D.easy.every(function (x) { var r = HM.L.recipeFor(x.key); return r && !G.checkup(r).some(function (c) { return c.kind === 'warn'; }); }), 'every lesson recipe passes');
+  var soup = HM.db.recipes.filter(function (r) { return /Kale Soup/.test(r.title); })[0];
+  ok(soup && !G.isOven(soup), 'a Dutch oven is not the oven');
+  ok(G.ahead(HM.L.recipeFor('easy-sugarcookies')).some(function (a) { return a.what === 'butter'; }), 'soft butter: take it out ahead');
+  ok(G.surprises(HM.L.recipeFor('easy-rolls')).some(function (x) { return /rise/.test(x); }), 'rising time is a surprise to plan for');
+  ok(/Garlic burns/.test(G.orderFor('Cook the onion until soft, then add the garlic.')), 'garlic after onion');
+  ok(G.watchFor('Cook the sugar until it turns amber caramel.') && !G.watchFor('Chop the carrots.'), 'don\'t walk away from caramel');
+  ok(/doubled/.test(G.askFor('Let it rise until doubled.')) && G.askFor('Chop the carrots.') === '', 'a check before moving on');
+  ok(G.dish(HM.L.recipeFor('easy-galette')).name === 'Pastry' && G.dish(soup).name === 'Soups and stews', 'common mistakes by dish');
+  var flour = good.ings.filter(function (i) { return /flour/.test(i.item); })[0], gs = G.show(good, flour, 1, 'us');
+  ok(gs.grams && /g$/.test(gs.qty) && /cup/.test(gs.alt), 'baking shows flour in grams', gs);
+  HM.db.set.bakeGrams = false;
+  ok(!G.show(good, flour, 1, 'us').grams, 'grams can be turned off');
+  HM.db.set.bakeGrams = true;
+  ok(G.scaleNotes(good, 2).length >= 2 && G.scaleNotes(good, 1).length === 0, 'scaling warnings');
+  ok(G.scaleNotes(HM.L.recipeFor('easy-sugarcookies'), 0.5).some(function (n) { return /Half an egg/.test(n); }), 'half an egg');
+  ok(G.altitude(good) === null, 'no altitude notes at sea level');
+  HM.db.set.alt = 6000;
+  var al = G.altitude(good);
+  ok(al && al.boil === 200 && al.bake && al.bake.from === 5000, 'high altitude', al);
+  HM.db.set.alt = 0;
+  HM.db.set.pan = 'glass';
+  ok(G.panNote(good).to === '325°F', 'glass pan: bake 25 degrees cooler', G.panNote(good));
+  HM.db.set.pan = 'metal';
+  HM.db.pantry.push({ id: 'pq', name: 'flour', key: 'flour', have: true, amt: '1 cup' });
+  ok(G.enough(good, 1).some(function (e) { return e.item === 'all-purpose flour'; }) && !G.enough(good, 0.5).length, 'not enough flour, until halved', G.enough(good, 1));
+  ok(G.readFirst(good, 1).some(function (x) { return /pantry/.test(x.text); }), 'read it all first mentions the pantry');
+  var st = good.steps[2].id, o = G.oopsAdd(good, st, 'long', 'Overmixed');
+  ok(G.oopsFor(good, st) === o && G.oopsAll().length === 1, 'an oops is noted on its step');
+  S.cooked(good, { rating: 4, text: 'A bit dry' });
+  var sec = G.second(good);
+  ok(sec && sec.text === 'A bit dry' && sec.oops.length === 1, 'the second time shows last time', sec);
+  G.oopsFix(good, o.id);
+  ok(!G.oopsFor(good, st) && G.oopsAll()[0].o.fixed, 'fixed oopses stay in the notebook');
+  ok(G.swapRisk('butter', ['Oil', '¾ the amount']) && !G.swapRisk('basil', ['Parsley', 'fresh']), 'swaps that fail in baking');
+  var back = S.upgrade(JSON.parse(JSON.stringify(HM.db)));
+  ok(back.recipes.filter(function (r) { return r.id === good.id; })[0].oops.length === 1, 'oopses survive saving');
+  // Older kitchens get the six new lesson recipes once.
+  var old3 = S.upgrade({ recipes: [{ id: 'r1', title: 'Old', ings: [], steps: [] }], set: { easyIn: true } });
+  HM.db = old3;
+  ok(HM.L.addEasy() === 6 && HM.L.addEasy() === 0 && old3.set.easyKeys.length === HM.D.easy.length, 'older kitchens get the new baking lessons once');
+  HM.db = S.fresh();
+  ok(HM.L.addEasy() === 0, 'new kitchens already have them');
+  ok(!K.dupes().length, 'lesson recipes are not duplicates of the samples');
+  HM.db = keepDb;
+})();
 
 // ---------- what's new ----------
 ok(HM.NEWS && HM.NEWS.id && HM.NEWS.items.length, 'what\'s new card');

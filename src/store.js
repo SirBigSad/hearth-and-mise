@@ -19,7 +19,8 @@
       v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, sales: null, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
-        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, budget: 0, yearSeen: '' }
+        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, budget: 0, yearSeen: '',
+        easyKeys: [], guards: true, autoTimer: false, bakeGrams: true, alt: 0, pan: 'metal' }
     };
   };
   // A new kitchen: the sample recipes, three smart collections and the usual pantry staples.
@@ -33,6 +34,7 @@
       db.recipes.push(r);
     });
     db.set.easyIn = true;
+    db.set.easyKeys = (D.easy || []).map(function (x) { return x.key; });
     db.cols.push({ id: S.uid('c'), name: 'Quick, 30 minutes or less', icon: 'clock', rule: [{ f: 'time', op: '<=', v: 30 }], ids: [], made: S.now() });
     db.cols.push({ id: S.uid('c'), name: 'Vegetarian', icon: 'leaf', rule: [{ f: 'diet', v: 'Vegetarian' }], ids: [], made: S.now() });
     db.cols.push({ id: S.uid('c'), name: 'Not cooked yet', icon: 'spark', rule: [{ f: 'cooked', v: 'never' }], ids: [], made: S.now() });
@@ -66,10 +68,12 @@
     if (!db.prices || typeof db.prices !== 'object' || Array.isArray(db.prices)) db.prices = {};
     if (!Array.isArray(db.set.notDup)) db.set.notDup = [];
     if (!db.kit || typeof db.kit !== 'object') db.kit = {};
+    if (!Array.isArray(db.set.easyKeys)) db.set.easyKeys = [];
     db.recipes = db.recipes.filter(function (r) { return r && r.id && Array.isArray(r.ings) && Array.isArray(r.steps); });
     db.recipes.forEach(function (r) {
       ['tags', 'journal', 'vers'].forEach(function (k) { if (!Array.isArray(r[k])) r[k] = []; });
       if (!r.notes || typeof r.notes !== 'object') r.notes = {};
+      if (r.oops != null && !Array.isArray(r.oops)) delete r.oops;
       if (!r.src) r.src = { type: 'typed' };
       if (!r.vers.length) r.vers.push({ n: 1, at: r.created || S.now(), why: 'First saved', snap: S.snap(r) });
     });

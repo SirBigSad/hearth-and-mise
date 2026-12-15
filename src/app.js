@@ -292,6 +292,10 @@
         case 'krcheap': return U.krCheap();
         case 'diary': return U.diary();
         case 'year': return U.yearP(t.y);
+        case 'oopsp': return U.oopsP();
+        case 'season': return U.seasonP();
+        case 'science': return U.scienceP();
+        case 'bakep': return U.bakeP();
       }
     }
     switch (V.tab) {
@@ -324,6 +328,8 @@
       case 'tech': inner = U.techSheet(s.v); break;
       case 'ingi': inner = U.ingSheet(s.v); break;
       case 'fixes': inner = U.fixesSheet(); break;
+      case 'readfirst': inner = r ? U.readFirst(r) : ''; break;
+      case 'oops': inner = r ? U.oopsSheet(r, s.v) : ''; break;
       case 'looks': inner = U.looksSheet(s.v); break;
       case 'fill': inner = U.fillSheet(); break;
       case 'budget': inner = U.budgetSheet(); break;
@@ -583,7 +589,7 @@
       D.kit.pantry.forEach(function (x) { if (!HM.db.kit['pantry:' + x[0]] && S.grocAdd(x[1])) n++; });
       A.toast('Added ' + n + ' to the grocery list', 'cart');
     },
-    fixes: function () { V.fixo = null; V.sheet = { k: 'fixes' }; A.buzz('lift'); },
+    fixes: function () { var cr = V.cook && S.get(V.cook.id); V.fixo = null; V.fixtab = cr && HM.G.isBaking(cr) ? 'bake' : (V.fixtab || 'cook'); V.sheet = { k: 'fixes' }; A.buzz('lift'); },
     fixesp: function () { V.fixo = null; A.push({ s: 'fixesp' }); },
     fixo: function (el) { var v = el.getAttribute('data-v'); V.fixo = V.fixo === v ? null : v; A.buzz('tick'); },
     ingi: function (el) { V.sheet = { k: 'ingi', v: el.getAttribute('data-v') }; A.buzz('lift'); },
@@ -701,8 +707,37 @@
     cook: function (el) {
       var r = recipeOf(el); if (!r || !r.steps.length) { A.toast('This recipe has no steps yet', 'info'); return; }
       U.scaleOf(r);
+      // The first time this session: read it all first.
+      var rs = V.readSeen || (V.readSeen = {});
+      if (HM.G.on() && !rs[r.id] && !el.getAttribute('data-step')) { rs[r.id] = 1; V.sheet = { k: 'readfirst', id: r.id }; A.buzz('lift'); return; }
       C.open(r, +el.getAttribute('data-step') || 0); V.sheet = null; A.buzz('heavy');
     },
+    cookgo: function (el) { var r = recipeOf(el); if (!r) return; (V.readSeen || (V.readSeen = {}))[r.id] = 1; U.scaleOf(r); C.open(r, 0); V.sheet = null; A.buzz('heavy'); },
+    readfirst: function (el) { var r = recipeOf(el); if (r) { V.sheet = { k: 'readfirst', id: r.id }; A.buzz('lift'); } },
+    gopen: function (el) { var g = V.gopen || (V.gopen = {}), id = el.getAttribute('data-id'); g[id] = !g[id]; A.buzz('tick'); },
+    aheadt: function (el) { ACT.timer(el); },
+    gateyes: function () { var c = V.cook; if (!c) return; (c.asked || (c.asked = {}))[c.step] = true; c.ask = false; C.go(1); return true; },
+    gateno: function () { var c = V.cook; if (!c) return; c.ask = false; A.buzz('tick'); A.toast('Take your time. Tap Next when it is ready.', 'clock', 2500); },
+    oops: function (el) { var r = recipeOf(el) || (V.cook && S.get(V.cook.id)); if (!r || !V.cook) return; V.oopsPick = ''; V.oopsText = ''; V.sheet = { k: 'oops', id: r.id, v: r.steps[V.cook.step].id }; A.buzz('lift'); },
+    oopspick: function (el) { var t = document.querySelector('[data-f="oopstext"]'); if (t) V.oopsText = t.value; V.oopsPick = el.getAttribute('data-v'); A.buzz('tick'); },
+    oopssave: function (el) {
+      var r = recipeOf(el); if (!r || !V.oopsPick) return;
+      HM.G.oopsAdd(r, el.getAttribute('data-v'), V.oopsPick, val('oopstext'));
+      V.sheet = null; V.oopsPick = ''; V.oopsText = '';
+      A.buzz('confirm'); A.toast('Noted. This step will remind you next time.', 'note', 3000);
+    },
+    oopsfix: function (el) { var r = recipeOf(el); if (!r) return; HM.G.oopsFix(r, el.getAttribute('data-id')); A.buzz('confirm'); A.toast('Good. Kept in the mistake notebook.', 'check', 2500); },
+    oopsp: function () { A.push({ s: 'oopsp' }); },
+    season: function () { A.push({ s: 'season' }); },
+    science: function () { A.push({ s: 'science' }); },
+    bakep: function () { V.fixo = null; A.push({ s: 'bakep' }); },
+    fixtab: function (el) {
+      var t = el.getAttribute('data-v');
+      V.fixtab = t; V.fixo = null; A.buzz('seg');
+      // From a recipe's baking note: open the problems straight on the Baking tab.
+      if (!V.sheet && !(A.top() && A.top().s === 'fixesp')) A.push({ s: 'fixesp' });
+    },
+    panset: function (el) { HM.db.set.pan = el.getAttribute('data-v'); S.changed(); A.buzz('seg'); },
     ckgo: function (el) { C.go(+el.getAttribute('data-d')); return true; },
     ckdrawer: function () { V.cook.drawer = !V.cook.drawer; },
     ckwave: function () { HM.db.set.wave = !HM.db.set.wave; S.changed(); C.sensors(true); A.toast(HM.db.set.wave ? 'Wave a hand over the top of the phone for the next step' : 'Waving off', 'wave', 3500); },
@@ -991,6 +1026,8 @@
     krzip: function (el) { HM.db.set.krZip = el.value.replace(/\D/g, '').slice(0, 5); S.changed(); },
     ingq: function (el) { V.ingq = el.value; var box = document.getElementById('ingres'); if (box) box.innerHTML = U.ingList(el.value.toLowerCase()); },
     storename: function (el) { var st = K.store(); st.name = P.clean(el.value).slice(0, 30) || 'My shop'; S.changed(); },
+    alt: function (el) { HM.db.set.alt = Math.max(0, Math.min(15000, Math.round(+el.value || 0))); S.changed(); var b = document.getElementById('altres'); if (b) b.innerHTML = U.altRes(); },
+    pamt: function (el) { var p = HM.db.pantry.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) { p.amt = P.clean(el.value).slice(0, 30); if (p.amt) p.have = true; S.changed(); } },
     pexp: function (el) { var p = HM.db.pantry.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) { p.exp = el.value; if (el.value) p.have = true; S.changed(); A.render(); } }
   };
 
@@ -1049,7 +1086,7 @@
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
     root.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-hold]')) e.preventDefault(); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { A.save(); C.sync(); } else { C.tick(); A.render(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); } else { C.back(); C.tick(); A.render(); } });
     window.addEventListener('pagehide', A.save);
     if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { A.render(); }); } catch (e) { }
   };

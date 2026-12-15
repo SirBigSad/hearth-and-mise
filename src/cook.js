@@ -101,6 +101,25 @@
     HM.APP.awake(true);
     C.sensors(true);
     C.say();
+    C.autoT(r, V().cook.step);
+  };
+  // A step's first timer, started as you reach the step, when that's on.
+  C.autoT = function (r, n) {
+    if (!db().set.autoTimer || !r.steps[n]) return;
+    var t = P.timers(r.steps[n].text)[0];
+    if (t) C.start(t.sec, C.shortName(r.title) + ', step ' + (n + 1), r.id, r.id + '-' + n + '-0');
+  };
+  // Leaving the app on a step you must not walk away from: a short timer calls you back. Coming back stops it.
+  C.away = function () {
+    var c = C.state(), r = c && S.get(c.id);
+    if (!r || c.done || !HM.G.on() || !HM.G.watchFor(r.steps[c.step].text)) return;
+    var t = C.start(60, 'Back to the stove: ' + C.shortName(r.title), r.id, 'watch-' + r.id);
+    c.watchT = t.id;
+  };
+  C.back = function () {
+    var c = C.state(), t = c && c.watchT && C.get(c.watchT);
+    if (t && !t.rang) C.stop(t);
+    if (c) c.watchT = null;
   };
   // Read the step out, when that's on.
   C.say = function (force) {
@@ -138,12 +157,14 @@
     if (c.done) { if (d < 0) { c.done = false; } HM.APP.render(); return; }
     var np = C.parts(r, c.step).length;
     c.sub = c.sub || 0;
+    // A quick check before leaving a step: is it really ready, is everything measured?
+    if (d > 0 && c.sub >= np - 1 && !(c.asked || {})[c.step] && U.gate && U.gate(r, c)) { c.ask = true; HM.APP.buzz('lift'); return HM.APP.render(); }
     if (d > 0 && c.sub < np - 1) { c.sub++; HM.APP.buzz('tick'); C.say(); return HM.APP.render(); }
     if (d < 0 && c.sub > 0) { c.sub--; HM.APP.buzz('tick'); C.say(); return HM.APP.render(); }
     var n = c.step + d;
     if (n >= 0 && n < r.steps.length) c.sub = d < 0 ? C.parts(r, n).length - 1 : 0;
     if (n >= r.steps.length) { c.done = true; V().lastCook = null; HM.APP.buzz('confirm'); }
-    else if (n >= 0) { c.step = n; V().lastCook = { id: r.id, step: n }; HM.APP.buzz('tick'); }
+    else if (n >= 0) { c.step = n; V().lastCook = { id: r.id, step: n }; HM.APP.buzz('tick'); if (d > 0) C.autoT(r, n); }
     else { HM.APP.buzz('reject'); return; }
     c.drawer = false;
     if (c.done) HM.APP.hush(); else C.say();
@@ -166,18 +187,19 @@
     } else {
       var s = r.steps[c.step], used = P.stepIngs(s.text, r.ings), checks = V().checks[r.id] || {};
       var chips = used.map(function (i) {
-        var ing = r.ings[i], sh = P.show(ing, sc.f, sc.sys);
+        var ing = r.ings[i], sh = HM.G.show(r, ing, sc.f, sc.sys);
         return '<button class="ckchip' + (checks[ing.id] ? ' done' : '') + '" data-act="check" data-rid="' + r.id + '" data-id="' + ing.id + '">' + esc((sh.qty ? sh.qty + ' ' : '') + sh.item) + '</button>';
       }).join('');
       body = '<div class="ck-step" data-swipe="ck">' + (s.sec ? '<div class="ck-sec">' + esc(s.sec) + '</div>' : '') +
         (chips ? '<div class="ck-chips">' + chips + '</div>' : '') +
-        C.textHTML(r, c) +
+        C.textHTML(r, c) + U.stepTimers(r, c.step) +
         (HM.K.doneFor(r, s.text) ? U.doneChip(HM.K.doneFor(r, s.text)) : '') +
-        (HM.L.on() ? U.stepTip(P.stripTags(C.parts(r, c.step)[Math.min(c.sub || 0, C.parts(r, c.step).length - 1)]), true) + U.waitHTML(HM.L.whileWait(r, c.step, sc.f, sc.sys)) + U.looksBtn(s.text, true) : '') +
-        (c.step === 0 && !c.sub ? U.tasteCard(r, true) : '') +
+        (HM.L.on() ? U.stepTip(P.stripTags(C.parts(r, c.step)[Math.min(c.sub || 0, C.parts(r, c.step).length - 1)]), true) + U.waitHTML(HM.L.whileWait(r, c.step, sc.f, sc.sys)) + U.looksBtn(s.text, true) : '') + U.stepGuard(r, s, true) +
+        (c.step === 0 && !c.sub ? U.secondCard(r, true) : '') +
         (r.notes[s.id] ? '<p class="mynote dark">' + ic('note') + esc(r.notes[s.id]) + '</p>' : '') + '</div>';
     }
-    var s2 = db().set, tools = c.done ? '' : '<div class="ck-tools"><button class="ckt" data-act="ckdrawer">' + ic('list') + 'Ingredients</button>' + (HM.L.on() ? '<button class="ckt" data-act="fixes">' + ic('info') + 'Help</button>' : '') +
+    var s2 = db().set, tools = c.done ? '' : '<div class="ck-tools"><button class="ckt" data-act="ckdrawer">' + ic('list') + 'Ingredients</button>' + (HM.L.on() || HM.G.on() ? '<button class="ckt" data-act="fixes">' + ic('info') + 'Help</button>' : '') +
+      (HM.G.on() ? '<button class="ckt" data-act="oops" data-id="' + r.id + '">' + ic('note') + 'Oops</button>' : '') +
       '<button class="ckt' + (s2.wave ? ' on' : '') + '" data-act="ckwave">' + ic('wave') + 'Wave</button><button class="ckt' + (s2.voice ? ' on' : '') + '" data-act="ckvoice">' + ic('mic') + 'Voice</button>' +
       '<button class="ckt' + (s2.speak ? ' on' : '') + '" data-act="ckspeak">' + ic('speak') + 'Read</button>' +
       '<button class="ckt" data-act="timers">' + ic('timer') + 'Timers</button></div>';
@@ -186,7 +208,7 @@
     var drawer = c.drawer ? '<div class="scrim" data-act="ckdrawer"></div><div class="ck-drawer"><div class="sh-h"><h2>Ingredients</h2><span class="mono faint">' + U.multText(sc.f) + ' · ' + (sc.sys === 'metric' ? 'Metric' : 'US') + '</span></div><div class="sh-b">' +
       r.ings.map(function (i) { return i.group != null ? '<div class="grp">' + esc(i.group) + '</div>' : U.ingRow(r, i, sc, V().checks[r.id] || {}); }).join('') + '</div></div>' : '';
     var heard = V().heard ? '<div class="heard">' + ic('mic') + esc(V().heard) + '</div>' : '';
-    return '<div class="cook cast' + (c.dim ? ' dimmed' : '') + '">' + top + '<div class="ck-mid">' + body + '</div>' + prog + tools + foot + drawer + heard + (c.dim ? '<div class="dimmer" data-act="undim"></div>' : '') + '</div>';
+    return '<div class="cook cast' + (c.dim ? ' dimmed' : '') + '">' + top + '<div class="ck-mid">' + body + '</div>' + prog + tools + foot + drawer + heard + (c.ask && !c.done ? U.gateCard(r, c) : '') + (c.dim ? '<div class="dimmer" data-act="undim"></div>' : '') + '</div>';
   };
   // The step's words: whole, or as single actions with the one you're on lit up.
   C.textHTML = function (r, c) {

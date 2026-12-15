@@ -60,7 +60,7 @@
   // ---------- learn to cook ----------
   U.learn = function () {
     var ls = L.lessons(), done = L.doneCount();
-    var html = U.bar('Learn to cook') + '<div class="scroll" data-key="learn"><p class="hint pad-x">Ten short lessons, each a real recipe you can eat. Cook one in Cook Mode and finish it, and the lesson is done. Go in order, or pick any.</p>' +
+    var html = U.bar('Learn to cook') + '<div class="scroll" data-key="learn"><p class="hint pad-x">' + (ls.length === 10 ? 'Ten' : ls.length) + ' short lessons, each a real recipe you can eat. Cook one in Cook Mode and finish it, and the lesson is done. Go in order, or pick any.</p>' +
       '<div class="lprog"><i style="width:' + (done / ls.length * 100).toFixed(0) + '%"></i></div><p class="hint pad-x mono">' + done + ' of ' + ls.length + ' done</p>' + U.lbl('Lessons') + '<div class="list">';
     ls.forEach(function (x) {
       html += '<button class="lrow lesson' + (x.done ? ' done' : '') + '" data-act="lesson" data-n="' + x.l.n + '"><span class="ln mono">' + (x.done ? ic('check') : x.l.n) + '</span><div class="lr-b"><b>' + esc(x.l.title) + '</b><small>' + esc(x.l.learn.join(' · ')) + '</small></div>' + ic('next') + '</button>';
@@ -73,7 +73,7 @@
       srow('ingguide', 'leaf', 'Ingredients', 'What it is, where it is in the store, how to pick one.') +
       srow('safety', 'therm', 'Food safety', 'Raw meat, cooked temperatures, thawing, leftovers.') +
       srow('kit', 'pot', 'Starter kitchen', 'The tools and pantry basics worth having first.') +
-      srow('techs', 'book', 'Cooking words', 'Sear, simmer, fold and the rest.') + '</div><div class="pad"></div></div>';
+      srow('techs', 'book', 'Cooking words', 'Sear, simmer, fold and the rest.') + U.guardGuides() + '</div><div class="pad"></div></div>';
     return html;
   };
   U.lesson = function (n) {
@@ -96,7 +96,7 @@
       D.cuts.map(function (c) { return '<div class="card guide"><div class="g-top">' + U.cutPic(c.id).replace('class="tpic"', 'class="tpic sm"') + '<div><h3>' + esc(c.name) + '</h3><p>' + esc(c.what) + '</p></div></div><ol class="howto">' + c.how.map(function (h) { return '<li>' + esc(h) + '</li>'; }).join('') + '</ol></div>'; }).join('') +
       '<div class="pad"></div></div>';
   };
-  var textPage = function (title, key, intro, secs) {
+  var textPage = U.textPage = function (title, key, intro, secs) {
     return U.bar(title) + '<div class="scroll" data-key="' + key + '">' + (intro ? '<p class="hint pad-x">' + intro + '</p>' : '') +
       secs.map(function (s) { return '<div class="card guide"><h3>' + esc(s.t) + '</h3>' + s.p.map(function (p) { return '<p>' + p + '</p>'; }).join('') + '</div>'; }).join('') + '<div class="pad"></div></div>';
   };
