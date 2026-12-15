@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="linen">#FAF7F2</color>
+    <color name="ember">#C85A32</color>
+    <style name="Hearth" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/linen</item>
+        <item name="android:statusBarColor">@color/linen</item>
+        <item name="android:navigationBarColor">@color/linen</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/ember</item>
+    </style>
+</resources>

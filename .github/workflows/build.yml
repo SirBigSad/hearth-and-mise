@@ -1,0 +1,134 @@
+# Builds Hearth & Mise into an Android app (APK).
+# Every push to main checks the app's logic, builds the APK and posts it under "Releases".
+# A push to any other branch builds it too (kept with the run under Artifacts) but posts nothing.
+name: Build app
+on:
+  push:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check the scripts and the logic
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            for f in src/*.js; do node --check "$f"; done
+            node tests/check.js
+          } 2>&1 | tee check.log
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Put the Android project together
+        run: |
+          set -e
+          P=android/app/src/main
+          J=$P/java/com/sirbigsad/hearth
+          mkdir -p $J $P/assets/fonts $P/res
+          cp src/index.html src/style.css src/*.js $P/assets/
+          sed -i "s/__BUILD__/${GITHUB_RUN_NUMBER}/" $P/assets/app.js
+          # The version Android compares when updating: it only ever goes up. 1000 plus the number of commits.
+          # Never rewrite main's history (no force-push or squash of main): that would lower this number.
+          echo "VERSION_CODE=$((1000 + $(git rev-list --count HEAD)))" >> $GITHUB_ENV
+          cp android/java/*.java $J/
+          cp android/AndroidManifest.xml $P/
+          cp -r android/res/. $P/res/
+      - name: Bundle the Fraunces, Plus Jakarta Sans and JetBrains Mono fonts
+        run: |
+          F=android/app/src/main/assets/fonts
+          G=https://github.com/google/fonts/raw/main/ofl
+          get() { curl -fsSL --retry 3 -o "$F/$1" "$2" || echo "::warning::Could not download $1; the app will use the phone's own font"; }
+          get Fraunces.ttf "$G/fraunces/Fraunces%5BSOFT,WONK,opsz,wght%5D.ttf"
+          get Fraunces-Italic.ttf "$G/fraunces/Fraunces-Italic%5BSOFT,WONK,opsz,wght%5D.ttf"
+          get PlusJakartaSans.ttf "$G/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf"
+          get JetBrainsMono.ttf "$G/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o "$F/OFL-Fraunces.txt" "$G/fraunces/OFL.txt" || true
+          curl -fsSL --retry 3 -o "$F/OFL-PlusJakartaSans.txt" "$G/plusjakartasans/OFL.txt" || true
+          curl -fsSL --retry 3 -o "$F/OFL-JetBrainsMono.txt" "$G/jetbrainsmono/OFL.txt" || true
+          ls -l $F
+          for n in Fraunces.ttf Fraunces-Italic.ttf PlusJakartaSans.ttf JetBrainsMono.ttf; do
+            sz=$(stat -c %s "$F/$n" 2>/dev/null || echo 0)
+            if [ "$sz" -lt 51200 ]; then echo "::warning::$n looks wrong (size $sz); the app will use the system font"; rm -f "$F/$n"; fi
+          done
+      - name: Build the APK
+        shell: bash
+        working-directory: android
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk HearthAndMise.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HearthAndMise-apk
+          path: HearthAndMise.apk
+      # Only main is released, so a test run on a branch never posts a build.
+      - name: Write the release description
+        if: github.ref == 'refs/heads/main'
+        run: |
+          { node src/news.js || echo "## Hearth & Mise build ${GITHUB_RUN_NUMBER}"; echo; echo "Phone: tap HearthAndMise.apk to download it, then open it to install. Updates install over the old version."; } > release-notes.md
+          cat release-notes.md
+      - name: Post it under Releases
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Hearth & Mise build ${{ github.run_number }}
+          body_path: release-notes.md
+          files: HearthAndMise.apk
+      # If the build breaks, keep the end of its log on a side branch so the cause can be read without signing in.
+      - name: Save the build log if it failed
+        if: failure()
+        run: |
+          { echo "Run ${GITHUB_RUN_NUMBER} on ${GITHUB_REF_NAME}"; echo "--- checks ---"; tail -c 30000 check.log 2>/dev/null || echo "(the checks did not run)"; echo "--- APK build ---"; tail -c 30000 build.log 2>/dev/null || echo "(the APK step did not run)"; } > /tmp/last-build.log
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rf --cached . > /dev/null
+          cp /tmp/last-build.log last-build.log
+          git add -f last-build.log
+          git commit -m "Build log for run ${GITHUB_RUN_NUMBER}"
+          git push -f origin build-log
+  # The picture test (tests/shots.js) at two phone sizes. It runs beside the build and never stops it: a failure
+  # shows as a warning, and the pictures are kept with the run (Artifacts: HearthAndMise-screens).
+  screens:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the browser for the picture test
+        run: |
+          npm install --no-save --silent playwright@1
+          npx playwright install --with-deps chromium
+      - name: Every screen at two phone sizes
+        shell: bash
+        run: |
+          set -o pipefail
+          ok=0
+          SHOTS_SIZE=390x844 SHOTS_PORT=8772 SHOTS_DIR=tests/shots node tests/shots.js 2>&1 | tee shots-big.log || ok=1
+          SHOTS_SIZE=360x640 SHOTS_PORT=8773 SHOTS_DIR=tests/shots-small node tests/shots.js 2>&1 | tee shots-small.log || ok=1
+          if [ $ok -ne 0 ]; then echo "::warning::The picture test found a problem. The APK was still built; see this job's log."; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HearthAndMise-screens
+          path: |
+            tests/shots
+            tests/shots-small
+            shots-*.log
+          retention-days: 14

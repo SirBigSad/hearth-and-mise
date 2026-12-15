@@ -1,0 +1,102 @@
+// The picture test: opens the app in a phone-sized browser, visits every screen and sheet, and saves a picture of each
+// to tests/shots (or SHOTS_DIR). Fails on any page error or console error. SHOTS_SIZE=360x640 for a small phone.
+// node tests/shots.js
+var path = require('path'), fs = require('fs');
+var { chromium } = require('playwright');
+var size = (process.env.SHOTS_SIZE || '390x844').split('x').map(Number);
+var dir = path.resolve(process.env.SHOTS_DIR || path.join(__dirname, 'shots'));
+var port = +(process.env.SHOTS_PORT || 8772);
+fs.mkdirSync(dir, { recursive: true });
+fs.readdirSync(dir).forEach(function (f) { if (/\.png$/.test(f)) fs.unlinkSync(path.join(dir, f)); });
+var srv = require('./serve.js')(port);
+var n = 0, errs = [], p = null;
+(async function () {
+  var b = await chromium.launch();
+  var ctx = await b.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1 });
+  p = await ctx.newPage();
+  p.on('pageerror', function (e) { errs.push('page error: ' + e.message); });
+  p.on('console', function (m) { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
+  var shot = async function (name) { await p.waitForTimeout(350); n++; await p.screenshot({ path: path.join(dir, String(n).padStart(2, '0') + '-' + name + '.png') }); };
+  var tap = async function (sel) { await p.click(sel); await p.waitForTimeout(120); };
+  var shut = async function () { await p.mouse.click(size[0] / 2, 40); await p.waitForTimeout(150); };
+  var scroll = async function (y) { await p.evaluate(function (y) { var s = document.querySelector('.scroll'); if (s) s.scrollTop = y; }, y); await p.waitForTimeout(150); };
+  var hold = async function (sel) { var e = await p.$(sel); var bx = await e.boundingBox(); await p.mouse.move(bx.x + 40, bx.y + bx.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(150); };
+  await p.goto('http://localhost:' + port + '/');
+  await p.waitForSelector('.rcard');
+  await shot('library');
+  await tap('[data-act="newsok"]');
+  await shot('library-clean');
+  await tap('[data-act="filters"]'); await shot('filter-sheet');
+  await tap('[data-act="filt"][data-k="diet"][data-v="Vegetarian"]'); await tap('.sh-f .btn'); await shot('library-filtered');
+  await tap('[data-act="filters"]'); await tap('.sh-h [data-act="clearfilt"]'); await shut();
+  await p.fill('[data-in="q"]', 'with eggs, pecorino, guanciale'); await p.waitForTimeout(200); await shot('search-ingredients');
+  await p.fill('[data-in="q"]', 'warming winter broth'); await p.waitForTimeout(200); await shot('search-feeling');
+  await p.fill('[data-in="q"]', ''); await p.waitForTimeout(100);
+  await tap('[data-act="addsheet"]'); await shot('add-sheet'); await shut();
+  // A recipe, scaled and converted.
+  await tap('.rcard'); await shot('recipe');
+  await tap('[data-act="mult"][data-v="2"]'); await tap('[data-act="sys"][data-v="metric"]');
+  await scroll(560); await shot('recipe-2x-metric');
+  await tap('.ing[data-act="check"]'); await tap('.ing[data-act="check"]:nth-of-type(3)').catch(function () { });
+  await scroll(1100); await shot('recipe-steps');
+  await hold('.step'); await shot('note-sheet');
+  await p.fill('[data-f="note"]', 'Use the big skillet, the small one crowds them.'); await tap('[data-act="notesave"]');
+  await tap('[data-act="togroc"]');
+  await scroll(99999); await shot('recipe-bottom');
+  await tap('[data-act="rmenu"]'); await shot('recipe-menu');
+  await tap('.menu [data-act="edit"]'); await shot('edit');
+  await p.fill('[data-f="ings"]', (await p.inputValue('[data-f="ings"]')).replace('2 tbsp olive oil', '3 tbsp olive oil') + '\n1 tsp smoked paprika');
+  await p.fill('[data-f="why"]', 'More oil, a little paprika');
+  await scroll(500); await shot('edit-preview');
+  await tap('[data-act="saver"]'); await shot('recipe-after-edit');
+  await tap('[data-act="rmenu"]'); await tap('.menu [data-act="history"]'); await shot('history');
+  await tap('[data-act="hcmp"][data-v="orig"]').catch(function () { }); await shot('history-original');
+  await tap('[data-act="back"]');
+  await tap('.lbl [data-act="logcook"]'); await tap('[data-act="jstar"][data-n="4"]'); await p.fill('[data-f="jtext"]', 'Crispier skin with the extra oil.'); await shot('journal-sheet');
+  await tap('[data-act="jsave"]');
+  await tap('[data-act="rmenu"]'); await tap('.menu [data-act="print"]'); await shot('print-sheet'); await shut();
+  // Cook Mode.
+  await tap('[data-act="cook"]'); await shot('cook-step1');
+  await tap('[data-act="ckgo"][data-d="1"]'); await tap('[data-act="ckgo"][data-d="1"]'); await shot('cook-step3');
+  await tap('.ck-text .tmr'); await shot('cook-timer');
+  await tap('[data-act="ckdrawer"]'); await shot('cook-drawer'); await shut();
+  await tap('.ck-tools [data-act="timers"]'); await shot('timers-sheet'); await shut();
+  while (await p.$('[data-act="ckgo"][data-d="1"]')) await tap('[data-act="ckgo"][data-d="1"]');
+  await tap('[data-act="ckstar"][data-n="5"]'); await shot('cook-done');
+  await tap('[data-act="ckfinish"]');
+  await tap('[data-act="back"]');
+  // Grocery, plan, cook tab, saved.
+  await tap('[data-act="tab"][data-v="groc"]'); await shot('grocery');
+  await p.fill('[data-f="gadd"]', '2 lemons'); await p.press('[data-f="gadd"]', 'Enter'); await p.waitForTimeout(100);
+  await tap('.gi'); await p.waitForTimeout(500); await shot('grocery-checked');
+  await hold('.gi'); await shot('grocery-item-sheet'); await shut();
+  await tap('[data-act="tab"][data-v="plan"]'); await shot('plan');
+  await tap('[data-act="planadd"]'); await tap('[data-act="prec"]'); await shot('plan-sheet'); await tap('[data-act="psave"]');
+  await tap('.pday:nth-of-type(3) [data-act="planadd"]').catch(function () { });
+  await tap('[data-act="pkind"][data-v="l"]').catch(function () { }); await tap('[data-act="pleft"]').catch(function () { }); await shot('plan-leftovers');
+  await tap('[data-act="psave"]').catch(function () { });
+  await shot('plan-filled');
+  await tap('[data-act="tab"][data-v="cook"]'); await shot('cook-tab');
+  await tap('[data-act="tab"][data-v="saved"]'); await shot('saved');
+  await tap('[data-act="col"]'); await shot('collection'); await tap('[data-act="back"]');
+  await tap('[data-act="newsmart"]'); await tap('[data-act="rf"][data-v="diet"]'); await tap('[data-act="rv"][data-v="Vegetarian"]'); await tap('[data-act="radd"]'); await shot('smart-sheet'); await shut();
+  // New recipe from pasted text.
+  await tap('[data-act="tab"][data-v="lib"]'); await tap('[data-act="addsheet"]'); await tap('[data-act="newr"]');
+  await p.fill('[data-f="pastebox"]', "Grandma's Braised Short Ribs\nServes 6\nPrep time: 20 minutes\nCook time: 3 hours\n\nIngredients\n4 lb bone-in short ribs\n2 tsp kosher salt\n2 tbsp olive oil\n1 large onion, diced\n2 large cloves garlic, finely minced\n2 cups red wine\n2 cups beef stock\n\nMethod\n1. Season the ribs with salt and leave for 30 minutes.\n2. Brown them in the oil in a Dutch oven, about 12 minutes.\n3. Soften the onion and garlic, add wine and stock, cover and braise at 325°F for 3 hours.");
+  await tap('[data-act="fillpaste"]'); await shot('edit-pasted');
+  await tap('[data-act="saver"]'); await shot('new-recipe');
+  await tap('[data-act="back"]');
+  await tap('[data-act="addsheet"]'); await tap('[data-act="import"]'); await shot('import');
+  await tap('[data-act="back"]');
+  await tap('[data-act="settings"]'); await shot('settings'); await scroll(700); await shot('settings-2');
+  await tap('[data-act="pantry"]'); await shot('pantry'); await tap('[data-act="back"]');
+  await tap('[data-act="aisles"]'); await shot('aisles'); await tap('[data-act="back"]');
+  await tap('[data-act="help"]'); await shot('help'); await tap('[data-act="back"]');
+  await tap('[data-act="theme"][data-v="dark"]'); await tap('[data-act="back"]'); await shot('library-dark');
+  await tap('.rcard'); await shot('recipe-dark');
+  await tap('[data-act="back"]'); await tap('[data-act="tab"][data-v="groc"]'); await shot('grocery-dark');
+  await b.close(); srv.close();
+  console.log(n + ' pictures in ' + dir);
+  if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
+  console.log('No page errors.');
+})().catch(async function (e) { try { await p.screenshot({ path: path.join(dir, 'FAILED.png') }); } catch (x) { } console.log('FAILED at picture ' + (n + 1) + ': ' + e.message); console.log(errs.join('\n')); srv.close(); process.exit(1); });

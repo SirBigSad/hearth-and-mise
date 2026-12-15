@@ -1,0 +1,91 @@
+# Hearth & Mise
+
+A recipe box and cooking app for Android, for the owner's own use. Free, no accounts, no AI, nothing paid. Everything
+lives on the phone; the only time it goes online is to fetch a recipe page from a link and its photo. Owner: SirBigSad.
+Built from their design spec ("Hearth & Mise — Recipe Management & Cooking App Design Specification") and mockups.
+The earlier Kotlin version of this repo was deleted at the owner's request and the app was started over in the
+Small Town style (plain JavaScript in a WebView).
+
+## How the owner works
+
+- They use a phone, not a computer. Explain things in plain words. No jargon without a one-line explanation.
+- Pushing to `main` is the release. GitHub Actions builds the APK and posts it under Releases as `HearthAndMise.apk`
+  ("Hearth & Mise build N"). They install from there. A branch builds too (Artifacts on the run) but posts nothing.
+- After a push, confirm the Actions run finished and say so. Say plainly what was and was not tested. Nothing has
+  been tested on a real phone yet: scanning, voice, wave, timer notifications, printing and sharing in are untested.
+- They like depth. When asked for ideas, give a list they can pick from, then build everything they pick.
+
+## Layout
+
+Plain JavaScript (ES5 style) in an Android WebView. No npm, no build step. Every file attaches to one global, `HM`:
+
+```js
+(function (HM) { ... })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));
+```
+
+Script order (`src/index.html`): data, parse, store, art, ui, cook, edit, news, app. `tests/check.js` loads data,
+parse, store, art and news in node.
+
+| File | What it holds |
+| --- | --- |
+| `src/data.js` | `HM.D`: units, counts, densities (cup to grams), aisles and the words that sort food into them, staples, allergens, diets, moods for search, tag groups, the 8 sample recipes |
+| `src/parse.js` | `HM.P`: reading an ingredient line, amounts and fractions, scaling, US/metric, timers and temperatures in steps, adding amounts for the grocery list, allergens and diets, a recipe from pasted text, a recipe from a web page (JSON-LD, then microdata, then the page's words), the line diff for versions |
+| `src/store.js` | `HM.S`: the saved data `HM.db` and everything that changes it: recipes and versions (edit, revert, fork), notes, the cook journal, collections and smart rules, search, pantry, grocery list, meal plan, exports (backup, schema.org JSON, Markdown, Paprika, zip, gzip), opening files, `S.upgrade` for old saves |
+| `src/art.js` | `HM.Art`: line icons (`icon(name)`), the drawn covers for recipes without a photo, the logo |
+| `src/ui.js` | `HM.UI`: every screen and sheet as HTML strings: Library, recipe page, history, Grocery, Plan, Cook tab, Saved, collections, pantry, settings, aisles, How it works |
+| `src/cook.js` | `HM.COOK`: kitchen timers, Cook Mode (steps, drawer, done card), wave and voice commands, dimming |
+| `src/edit.js` | `HM.EDIT`: the add sheet, the edit page with live ingredient preview, import from a link, scanning, the journal sheet, printing (index card, page, cookbook) |
+| `src/news.js` | `HM.NEWS`: "New in this build". Give it a new `id` and items in every release; in node it prints the release notes |
+| `src/app.js` | `HM.APP`: view state `HM.V`, the Native bridge and its browser stand-ins, answers from the phone (`CB`), saving, navigation and Back, drawing, the `ACT` map of every tap, long presses (`HOLD`), typing (`IN`) |
+| `src/style.css` | The design system (see below) |
+| `android/` | Thin shell: `MainActivity.java` (the `Native` bridge), `Timers.java` (alarms, countdown and "time's up" notifications), `Shots.java` (where the camera app writes a photo), manifest, gradle, icon |
+| `.github/workflows/build.yml` | Checks, builds and (on main) releases on every push |
+
+## Rules that must hold
+
+1. **Old saves must keep opening.** New fields go in `S.blank()` and `S.upgrade()`. Never rename a saved field.
+2. **Nothing is lost.** Every edit that changes a recipe adds a version (`S.edit`); going back is a new version too.
+   Notes are kept by line id, so `S.buildIngs`/`S.buildSteps` keep ids for lines that did not change.
+3. **No AI, no accounts, no paid features.** Scanning uses the phone's own on-device text reader (ML Kit, bundled).
+4. **Keys starting with `_` are never saved** (`A.save` drops them): use them for per-screen scratch like `_hit`.
+5. **Keep "How it works" true** (`U.help` in ui.js) when a screen or feature changes.
+
+## The Native bridge (MainActivity.Bridge)
+
+`save(json)` → "ok"/"fail", `load()`, `take(name)` (the answer left for `HM.APP.cb(name)`), `takeShared()`,
+`haptic(kind)` (tick, seg, confirm, reject, heavy, lift, alarm), `awake('on'|'off')`, `bars(hex, 'true'|'false')`,
+`timers(json [{id,label,end}])`, `wave('on'|'off')` → cb('wave'), `listen('on'|'off')` → cb('heard', text) or
+cb('listen','denied'), `fetch(url)` → cb('fetch', {ok, html, url, code, why}), `grab(imageUrl)` → cb('grab', {ok,id,url}),
+`pickPhoto('camera'|'gallery', purpose)` → cb('photo', {ok,id,purpose}), `ocr(photoId)` → cb('ocr', {ok,text}),
+`photoGet(id)`, `photoPut(id, b64)`, `saveFile(name, mime, b64)` → cb('saved', 'saved'|'cancel'|'fail'),
+`openFile()` → cb('file', text), `share(text, subject)`, `print(title, html)`, `openUrl(url)`, `notifAllowed()`,
+`askNotif()`. Photos live in files/photos/<id>.jpg and the page loads them as `photo/<id>.jpg`. The page is served
+from `https://hearth.mise`. Package `com.sirbigsad.hearth`.
+
+The signing keystore `android/release.p12` is committed on purpose (the same one as the owner's other apps), so every
+build installs over the last one. Do not replace it.
+
+## Checks before every push
+
+```
+for f in src/*.js; do node --check "$f"; done
+node tests/check.js     # the logic: parsing, scaling, units, timers, grocery, import, versions, collections, exports, old saves
+node tests/shots.js     # Playwright: 48 screens at 390x844, fails on any page error; pictures in tests/shots/
+SHOTS_SIZE=360x640 SHOTS_PORT=8773 SHOTS_DIR=tests/shots-small node tests/shots.js
+```
+
+Look at the pictures after a screen change. For local pictures with the real fonts, put Fraunces.ttf,
+Fraunces-Italic.ttf, PlusJakartaSans.ttf and JetBrainsMono.ttf in `src/fonts/` (ignored by git; CI bundles them).
+
+## Style ("Linen & Espresso", with "Cast Iron" for dark and always in Cook Mode)
+
+- Tokens at the top of `style.css`. Linen `#FAF7F2`, card white, line `#EAE2D6`, ink `#1F1A17`, ember `#C85A32`
+  (things you tap), sage `#4A6B53` (good things), amber `#D97706` (timers). Cast iron `#141210` with ember `#E0734B`.
+- Fonts: Fraunces for titles and step text in Cook Mode, Plus Jakarta Sans for everything else, JetBrains Mono for
+  amounts and times. 17px reading text; Cook Mode controls at least 64px.
+- Five tabs: Library, Plan, Cook, Grocery, Saved. Sheets slide up from the bottom. A running timer shows as a pill.
+- Wording: plain, short, concrete. Say what will happen.
+
+## Left out on purpose
+
+Cloud sync, accounts, AI or video import, watch apps, voice assistants, QR codes on printed cards, anything paid.
