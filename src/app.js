@@ -154,6 +154,20 @@
     },
     fetch: function (d) { E.fetched(d); },
     api: function (d) { KR.answer(d || { ok: false }); },
+    // The Kroger sign-in window closed: the address Kroger sent it to, or nothing when it was closed.
+    krsign: function (d) {
+      var c = V.krcart;
+      if (!d || !d.ok || !d.url) { if (c) c.busy = ''; A.toast('Kroger sign-in closed', 'info'); return A.render(); }
+      var got = KR.codeFrom(d.url);
+      if (!got.code || (c && c.state && got.state !== c.state)) { if (c) { c.busy = ''; c.why = got.error === 'access_denied' ? 'denied' : 'signin'; } return A.render(); }
+      if (c) c.busy = 'Signing in…';
+      A.render();
+      KR.gotCode(got.code, function (ok, why) {
+        if (c) { c.busy = ''; c.why = ok ? '' : why; }
+        if (ok) { A.buzz('confirm'); A.toast('Signed in to Kroger', 'cart'); }
+        A.render();
+      });
+    },
     grab: function (d) {
       if (!d || !d.ok) return;
       if (V.draft && V.draft.img === d.url) { V.draft.photo = d.id; A.render(); }
@@ -220,6 +234,7 @@
       if (t.s === 'big') A.awake(false);
       if (t.s === 'krrun' && V.krrun) { V.krrun.stopped = true; V.krrun = null; }
       if (t.s === 'krcheap' && V.krcheap) { V.krcheap.stopped = true; V.krcheap = null; }
+      if (t.s === 'krcart' && V.krcart) { if (V.krcart.find) V.krcart.find.stopped = true; V.krcart = null; }
       A.render();
       return true;
     }
@@ -287,6 +302,7 @@
         case 'kroger': return U.kroger();
         case 'krrun': return U.krRun();
         case 'krlinks': return U.krLinks();
+        case 'krcart': return U.krCart();
         case 'roulette': return U.roulette();
         case 'looksp': return U.looksP();
         case 'sales': return U.sales();
@@ -600,7 +616,7 @@
 
     // ---------- Kroger ----------
     kroger: function () { V.sheet = null; V.kr = {}; A.push({ s: 'kroger' }); },
-    krforget: function () { var st = HM.db.set; st.krId = ''; st.krSecret = ''; st.krLoc = ''; st.krLocName = ''; KR.forget(); S.changed(); V.kr = {}; },
+    krforget: function () { var st = HM.db.set; st.krId = ''; st.krSecret = ''; st.krLoc = ''; st.krLocName = ''; KR.signOut(); KR.forget(); S.changed(); V.kr = {}; },
     krfind: function () {
       var zip = HM.db.set.krZip;
       if (!/^\d{5}$/.test(zip || '')) { A.toast('Type a 5-digit zip code', 'info'); return true; }
@@ -618,6 +634,48 @@
       if (!KR.hasStore()) return ACT.kroger();
       var names = K.priceList().filter(function (x) { return (!K.priceOf(x.name) && !S.isStaple(x.key)) || KR.doubt(x.name); }).slice(0, 30).map(function (x) { return x.name; });
       krStart(names, '');
+    },
+    // Add to Kroger cart, from the grocery list.
+    krcart: function () {
+      V.krcart = { q: {}, off: {}, busy: '', why: '', added: null, state: '' };
+      A.push({ s: 'krcart' });
+    },
+    krcq: function (el) { var c = V.krcart, id = el.getAttribute('data-id'), d = +el.getAttribute('data-d'); if (!c) return; c.q[id] = Math.max(1, Math.min(24, U.cartQty(id) + d)); A.buzz('tick'); },
+    krcoff: function (el) { var c = V.krcart, id = el.getAttribute('data-id'); if (!c) return; c.off[id] = !c.off[id]; A.buzz('tick'); },
+    krsignin: function () {
+      var c = V.krcart || (V.krcart = { q: {}, off: {}, busy: '', why: '', added: null, state: '' });
+      if (!KR.ready()) return ACT.kroger();
+      c.state = 'hm' + Date.now().toString(36);
+      c.why = '';
+      if (!N || typeof N.krSignIn !== 'function') { c.why = 'phone'; return; }
+      c.busy = 'Waiting for Kroger sign-in…';
+      A.native('krSignIn', KR.signInUrl(c.state), KR.REDIRECT);
+    },
+    krsignout: function () { KR.signOut(); A.toast('Signed out of Kroger', 'cart'); },
+    krcfind: function () {
+      var c = V.krcart; if (!c) return;
+      var names = U.cartRows().filter(function (x) { return !x.pick; }).map(function (x) { return x.it.name; });
+      if (!names.length) return;
+      var redraw = function () { if (A.top() && A.top().s === 'krcart') A.render(); };
+      c.find = KR.linkAll(names, redraw, function (run) { c.find = null; c.why = run.why || ''; redraw(); });
+    },
+    krcgo: function () {
+      var c = V.krcart; if (!c || c.busy) return true;
+      var rows = U.cartRows().filter(function (x) { return x.pick && !c.off[x.it.id]; });
+      if (!rows.length) return;
+      c.busy = 'Adding to your cart…'; c.why = '';
+      KR.cartAdd(rows.map(function (x) { return { upc: x.pick.upc, quantity: U.cartQty(x.it.id) }; }), function (ok, why) {
+        c.busy = '';
+        if (ok) { c.added = rows.map(function (x) { return x.it.id; }); A.buzz('confirm'); A.toast('Added ' + rows.length + ' item' + (rows.length === 1 ? '' : 's') + ' to your Kroger cart', 'cart'); }
+        else c.why = why;
+        if (A.top() && A.top().s === 'krcart') A.render();
+      });
+    },
+    krcchk: function () {
+      var c = V.krcart; if (!c || !c.added) return;
+      HM.db.groc.forEach(function (g) { if (c.added.indexOf(g.id) >= 0) g.chk = true; });
+      S.changed(); A.buzz('confirm'); V.krcart = null; V.stack.pop();
+      A.toast('Checked off what went in the cart', 'check');
     },
     // Every food's page on kroger.com (Settings, Grocery).
     krlinks: function () {
@@ -1183,7 +1241,7 @@
   KR.send = function (o) {
     if (N) return A.native('api', JSON.stringify(o));
     if (typeof fetch !== 'function') return KR.answer({ ok: false, why: 'offline' });
-    fetch(o.url, { method: o.method, headers: o.headers, body: o.method === 'POST' ? o.body : undefined }).then(function (res) {
+    fetch(o.url, { method: o.method, headers: o.headers, body: o.method === 'POST' || o.method === 'PUT' ? o.body : undefined }).then(function (res) {
       return res.text().then(function (t) { KR.answer({ ok: res.ok, code: res.status, text: t }); });
     }).catch(function () { KR.answer({ ok: false, code: 0, why: 'offline' }); });
   };

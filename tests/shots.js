@@ -127,6 +127,7 @@ var n = 0, errs = [], p = null;
   await p.evaluate(function () {
     var prod = function (id, d, size, r, pr) { return { productId: '000111106' + ('000' + id).slice(-4), description: d, brand: 'Kroger', items: [{ size: size, price: { regular: r, promo: pr || 0 } }] }; };
     HM.KR.send = function (o) {
+      if (/\/cart\/add/.test(o.url)) return setTimeout(function () { HM.KR.answer({ ok: true, code: 204, text: '' }); }, 20);
       var t = /token/.test(o.url) ? { access_token: 'T', expires_in: 1800 } : /locations/.test(o.url) ? { data: [{ locationId: '01400943', name: 'Kroger Oakley', chain: 'KROGER', address: { addressLine1: '3100 Madison Rd', city: 'Cincinnati' } }, { locationId: '01400376', name: 'Kroger Hyde Park', address: { addressLine1: '3760 Paxton Ave', city: 'Cincinnati' } }] }
         : { data: [prod('1', 'Kroger ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]), '16 oz', 3.49, 2.99), prod('2', 'Simple Truth Organic ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]), '12 oz', 4.99), prod('3', 'Private Selection ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]) + ' Blend', '1 lb', 5.49)] };
       setTimeout(function () { HM.KR.answer({ ok: true, code: 200, text: JSON.stringify(t) }); }, 20);
@@ -151,6 +152,16 @@ var n = 0, errs = [], p = null;
   await p.evaluate(function () { HM.APP.go({ s: 'prices' }); }); await swipe('.srow[data-kr]', 100, true); await shot('prices-swipe-kroger'); await p.mouse.up(); await p.waitForTimeout(250);
   if ((await p.evaluate(function () { return window.__opened.length; })) !== 2) throw new Error('swipe on Prices did not open Kroger');
   if (await p.$('.sheet')) throw new Error('a swipe also tapped the row');
+  // Add to Kroger cart: first the sign-in, then signed in, then added.
+  await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.V.tab = 'groc'; HM.APP.render(); });
+  await shot('grocery-cart-button');
+  await tap('[data-act="krcart"]'); await shot('kroger-cart-signin');
+  await tap('.krsetup summary'); await shot('kroger-cart-setup');
+  await p.evaluate(function () { HM.db.set.krRefresh = 'R'; HM.APP.render(); }); await shot('kroger-cart');
+  await tap('[data-act="krcgo"]'); await p.waitForTimeout(600); await shot('kroger-cart-added');
+  if (!(await p.$('.krcdone'))) throw new Error('the cart did not say it was added');
+  await tap('[data-act="krcchk"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'prices' }); });
   await p.evaluate(function () { var K = HM.K, n = K.priceList()[0].name, e = K.priceSet(n, '4.29', '12 oz'); e.from = 'Kroger'; e.what = 'Archway Cookies Classic Soft Iced Molasses Cookies'; e.kid = '0001111060999'; HM.APP.render(); });
   await shot('prices-wrong-product');
   if (!(await p.$('.krdoubt'))) throw new Error('no warning for a wrong product');

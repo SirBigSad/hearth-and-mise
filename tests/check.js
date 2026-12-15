@@ -572,7 +572,43 @@ var asyncDone4 = asyncDone3.then(function () {
   });
 });
 
-asyncDone4.then(function () {
+// ---------- adding to your Kroger cart ----------
+var asyncDone5 = asyncDone4.then(function () {
+  return new Promise(function (resolve) {
+    var keep = HM.db, keepSend = KR.send, sent2 = [];
+    HM.db = S.fresh();
+    var st = HM.db.set; st.krId = 'myid'; st.krSecret = 'secret'; st.krLoc = '01400943'; st.krLocName = 'Kroger Test';
+    var u = KR.signInUrl('abc');
+    ok(/^https:\/\/api\.kroger\.com\/v1\/connect\/oauth2\/authorize\?/.test(u) && /scope=cart\.basic%3Awrite/.test(u) && /client_id=myid/.test(u) && /redirect_uri=http%3A%2F%2Flocalhost%2Fhearth-kroger/.test(u) && /state=abc/.test(u), 'the sign-in address asks for the cart', u);
+    eq(KR.codeFrom('http://localhost/hearth-kroger?code=X1%2BY&state=abc'), { code: 'X1+Y', state: 'abc', error: '' }, 'the code from the address Kroger sends back');
+    ok(!KR.signedIn(), 'not signed in at first');
+    KR.cartAdd([{ upc: '0001111040101', quantity: 1 }], function (ok1, why1) {
+      ok(!ok1 && why1 === 'signin', 'the cart needs a sign-in first', why1);
+      KR.send = function (o) {
+        sent2.push(o);
+        var a = /token/.test(o.url) ? { ok: true, code: 200, text: JSON.stringify({ access_token: 'U', refresh_token: 'R1', expires_in: 1800 }) } : { ok: true, code: 204, text: '' };
+        setTimeout(function () { KR.answer(a); }, 1);
+      };
+      KR.gotCode('C0DE', function (ok2) {
+        ok(ok2 && KR.signedIn() && st.krRefresh === 'R1' && /grant_type=authorization_code&code=C0DE&redirect_uri=/.test(sent2[0].body), 'the code becomes a sign-in kept on the phone', sent2[0] && sent2[0].body);
+        ok(S.backup({}).indexOf('R1') < 0, 'the Kroger sign-in is left out of backups');
+        HM.db.groc = []; S.grocAdd('2 lb ground beef'); S.grocAdd('saffron');
+        var e = K.priceSet('ground beef', '5.99', '1 lb'); e.from = 'Kroger'; e.what = 'Kroger Ground Beef'; e.kid = '0001111040101';
+        ok(KR.cartPick('ground beef').upc === '0001111040101' && KR.cartPick('saffron') === null, 'a grocery item goes in as the product its price came from');
+        KR.cartAdd([{ upc: '0001111040101', quantity: 2 }], function (ok3) {
+          var put = sent2[sent2.length - 1];
+          ok(ok3 && put.method === 'PUT' && /\/v1\/cart\/add$/.test(put.url) && put.headers.Authorization === 'Bearer U' && JSON.parse(put.body).items[0].quantity === 2 && JSON.parse(put.body).items[0].upc === '0001111040101', 'added to the cart with your sign-in', put);
+          KR.signOut();
+          ok(!KR.signedIn(), 'sign out forgets it');
+          KR.send = keepSend; HM.db = keep;
+          resolve();
+        });
+      });
+    });
+  });
+});
+
+asyncDone5.then(function () {
   console.log(passes + ' passed, ' + fails + ' failed');
   process.exit(fails ? 1 : 0);
 });

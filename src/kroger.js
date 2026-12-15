@@ -68,7 +68,69 @@
     });
   }
   KR.why = function (why) {
-    return { codes: 'Add your two Kroger codes first.', badcodes: 'Kroger did not accept those codes. Check the Client ID and Client Secret.', offline: 'The phone is offline.', down: 'Kroger did not answer. Try again in a minute.', timeout: 'Kroger took too long to answer.' }[why] || 'Something went wrong talking to Kroger.';
+    return { codes: 'Add your two Kroger codes first.', badcodes: 'Kroger did not accept those codes. Check the Client ID and Client Secret.', offline: 'The phone is offline.', signin: 'Sign in to your Kroger account first.', cartoff: 'Kroger did not let these codes use the cart. In developer.kroger.com, add the Cart API to your app.', down: 'Kroger did not answer. Try again in a minute.', timeout: 'Kroger took too long to answer.' }[why] || 'Something went wrong talking to Kroger.';
+  };
+
+  // ---------- your own Kroger account, for the cart ----------
+  // Adding to a cart needs you to sign in to Kroger once (in a window inside the app). Kroger sends the app back to
+  // REDIRECT with a one-time code, which becomes a token kept on the phone (set.krRefresh, left out of backups).
+  KR.REDIRECT = 'http://localhost/hearth-kroger';
+  var userToken = null, userUntil = 0;
+  KR.signedIn = function () { return !!db().set.krRefresh; };
+  KR.signInUrl = function (state) {
+    return BASE + 'connect/oauth2/authorize?scope=' + enc('cart.basic:write product.compact') + '&response_type=code&client_id=' + enc(db().set.krId.trim()) +
+      '&redirect_uri=' + enc(KR.REDIRECT) + '&state=' + enc(state || '');
+  };
+  // The code from the address Kroger sent back: { code, state, error }.
+  KR.codeFrom = function (url) {
+    var q = {}, m = String(url || '').split('?')[1] || '';
+    m.split('#')[0].split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
+    return { code: q.code || '', state: q.state || '', error: q.error || '' };
+  };
+  function userTokenFrom(body, done) {
+    var s = db().set;
+    KR.req({ method: 'POST', url: BASE + 'connect/oauth2/token', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': 'Basic ' + b64(s.krId.trim() + ':' + s.krSecret.trim()) }, body: body }, function (ok, data, res) {
+      if (!ok || !data || !data.access_token) {
+        if (res.code === 400 || res.code === 401) { s.krRefresh = ''; userToken = null; S.changed(); return done(false, 'signin'); }
+        return done(false, res.why === 'offline' ? 'offline' : 'down');
+      }
+      userToken = data.access_token;
+      userUntil = Date.now() + Math.max(60, (data.expires_in || 1800) - 60) * 1000;
+      if (data.refresh_token) s.krRefresh = data.refresh_token;
+      S.changed();
+      done(true);
+    });
+  }
+  KR.gotCode = function (code, done) {
+    if (!code) return done(false, 'signin');
+    userTokenFrom('grant_type=authorization_code&code=' + enc(code) + '&redirect_uri=' + enc(KR.REDIRECT), done);
+  };
+  KR.userAuth = function (done) {
+    if (userToken && Date.now() < userUntil) return done(true);
+    if (!KR.ready()) return done(false, 'codes');
+    if (!db().set.krRefresh) return done(false, 'signin');
+    userTokenFrom('grant_type=refresh_token&refresh_token=' + enc(db().set.krRefresh), done);
+  };
+  KR.signOut = function () { db().set.krRefresh = ''; userToken = null; userUntil = 0; S.changed(); };
+  // Put products in your Kroger cart: items [{ upc, quantity }]. done(ok, why).
+  KR.cartAdd = function (items, done) {
+    if (!items.length) return done(true);
+    KR.userAuth(function (ok, why) {
+      if (!ok) return done(false, why);
+      KR.req({ method: 'PUT', url: BASE + 'cart/add', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + userToken },
+        body: JSON.stringify({ items: items.map(function (x) { return { upc: String(x.upc), quantity: Math.max(1, Math.round(x.quantity || 1)) }; }) }) }, function (ok2, data, res) {
+        if (res.code === 401) { userToken = null; return done(false, 'signin'); }
+        done(!!ok2 || res.code === 204, ok2 || res.code === 204 ? '' : res.why === 'offline' ? 'offline' : res.code === 403 ? 'cartoff' : 'down');
+      });
+    });
+  };
+  // The product for a grocery item: its Kroger price's product, or its Kroger page. { upc, what } or null.
+  KR.cartPick = function (name) {
+    var e = K.priceOf(name);
+    if (e && e.from === 'Kroger' && e.kid && /^\d{6,14}$/.test(e.kid) && !KR.doubt(name)) return { upc: e.kid, what: e.what || '' };
+    var x = links()[P.key(name)];
+    if (x && x.id && /^\d{6,14}$/.test(String(x.id)) && !KR.doubtLink(name)) return { upc: String(x.id), what: x.what || '' };
+    return null;
   };
 
   // ---------- stores near a zip code ----------

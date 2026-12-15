@@ -3,6 +3,7 @@ package com.sirbigsad.hearth;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -40,6 +41,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -709,7 +711,7 @@ public class MainActivity extends Activity {
                 JSONObject h = o.optJSONObject("headers");
                 if (h != null) { java.util.Iterator<String> it = h.keys(); while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.optString(k)); } }
                 String body = o.optString("body", "");
-                if ("POST".equals(method) && !body.isEmpty()) {
+                if (("POST".equals(method) || "PUT".equals(method)) && !body.isEmpty()) {
                     c.setDoOutput(true);
                     try (java.io.OutputStream out = c.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
                 }
@@ -725,6 +727,43 @@ public class MainActivity extends Activity {
                 tell("api", json("ok", false, "code", 0, "why", "down"));
             }
         }).start();
+    }
+
+    /** Kroger sign-in for the cart: Kroger's own page in a window over the app. When Kroger sends it to the redirect
+     *  address, the window closes and the app gets that address (with its one-time code) through "krsign". */
+    private Dialog krDialog;
+    private boolean krDone;
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openKrSignIn(String url, String redirect) {
+        if (krDialog != null) { try { krDialog.dismiss(); } catch (Exception ignored) { } }
+        krDone = false;
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Light_NoActionBar);
+        WebView w = new WebView(this);
+        WebSettings ws = w.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        w.setWebViewClient(new WebViewClient() {
+            boolean caught(String u) {
+                if (u == null || !u.startsWith(redirect)) return false;
+                if (!krDone) { krDone = true; tell("krsign", json("ok", true, "url", u)); }
+                try { d.dismiss(); } catch (Exception ignored) { }
+                return true;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return caught(r.getUrl().toString()); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return caught(u); }
+            @Override public void onPageStarted(WebView v, String u, Bitmap f) { if (caught(u)) v.stopLoading(); }
+        });
+        FrameLayout box = new FrameLayout(this);
+        box.addView(w, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        d.setContentView(box);
+        d.setOnDismissListener(x -> { if (!krDone) { krDone = true; tell("krsign", json("ok", false)); } try { w.destroy(); } catch (Exception ignored) { } krDialog = null; });
+        d.setOnKeyListener((x, key, e) -> {
+            if (key == android.view.KeyEvent.KEYCODE_BACK && e.getAction() == android.view.KeyEvent.ACTION_UP) { if (w.canGoBack()) w.goBack(); else d.dismiss(); return true; }
+            return false;
+        });
+        krDialog = d;
+        d.show();
+        w.loadUrl(url);
     }
 
     /** A recipe's photo from the web, kept on the phone so the recipe has it offline. */
@@ -840,6 +879,11 @@ public class MainActivity extends Activity {
 
         /** A request to Kroger's price service: {method, url, headers, body}. Answers cb('api', {ok, code, text}). Only api.kroger.com. */
         @JavascriptInterface public void api(String spec) { callApi(spec); }
+
+        @JavascriptInterface public void krSignIn(String url, String redirect) {
+            if (url != null && url.startsWith("https://api.kroger.com/") && redirect != null && redirect.startsWith("http")) runOnUiThread(() -> openKrSignIn(url, redirect));
+            else tell("krsign", json("ok", false));
+        }
 
         @JavascriptInterface public void grab(String url) { if (url != null && url.matches("(?i)https?://.+")) grabImage(url); }
 

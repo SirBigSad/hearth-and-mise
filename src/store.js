@@ -19,7 +19,7 @@
       v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, krLinks: {}, sales: null, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
-        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, budget: 0, yearSeen: '',
+        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, krRefresh: '', budget: 0, yearSeen: '',
         easyKeys: [], guards: true, autoTimer: false, bakeGrams: true, alt: 0, pan: 'metal' }
     };
   };
@@ -491,7 +491,7 @@
   // The whole kitchen, as our own JSON (opens again with S.importJSON). Photos are added by the caller.
   S.backup = function (photos) {
     // The Kroger codes stay on this phone: never in a backup.
-    return JSON.stringify({ app: 'Hearth & Mise', format: 1, saved: new Date().toISOString(), db: HM.db, photos: photos || {} }, function (k, v) { return k === 'krSecret' || k === 'krId' ? undefined : v; });
+    return JSON.stringify({ app: 'Hearth & Mise', format: 1, saved: new Date().toISOString(), db: HM.db, photos: photos || {} }, function (k, v) { return k === 'krSecret' || k === 'krId' || k === 'krRefresh' ? undefined : v; });
   };
   // A Schema.org Recipe for one recipe (what recipe websites use, so other apps can read it).
   S.schema = function (r, image) {

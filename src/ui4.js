@@ -223,7 +223,46 @@
       (b ? '<span><small>Budget</small><b class="mono' + (t.total > b ? ' over' : '') + '">' + esc(K.money(b)) + '</b></span>' : '') + '</div><small class="faint">' + t.n + ' of ' + t.of + ' items priced, in whole packages' + (t.n < t.of ? '. Tap an item to add a price.' : '.') + '</small>';
     else html += '<small class="faint">Add prices to see what this list will cost.</small>';
     if (kr) html += '<button class="link" data-act="krcheap">' + ic('cart') + 'Find cheaper at ' + esc(db().set.krLocName.split(',')[0]) + '</button>';
+    if (kr && db().groc.some(function (g) { return !g.chk; })) html += '<button class="btn primary wide krcartbtn" data-act="krcart">' + ic('cart') + 'Add to Kroger cart</button>';
     return html + '</div>';
+  };
+
+  // ---------- Add to Kroger cart ----------
+  // What is still to buy, each with its Kroger product (from its price or its page) and how many.
+  U.cartRows = function () {
+    return db().groc.filter(function (g) { return !g.chk; }).map(function (g) { return { it: g, pick: KR.cartPick(g.name) }; });
+  };
+  U.cartQty = function (id) {
+    var c = V().krcart, g = db().groc.filter(function (x) { return x.id === id; })[0];
+    if (c && c.q[id]) return c.q[id];
+    var w = g && W.grocCost(g);
+    return w ? w.packs : 1;
+  };
+  U.krCart = function () {
+    var c = V().krcart || {}, s = db().set, html = U.bar('Add to Kroger cart') + '<div class="scroll" data-key="krcart">';
+    if (!KR.hasStore()) return html + U.empty('cart', 'Set up Kroger first', 'Add your two Kroger codes and pick your store in Settings, Kroger prices.', '<button class="btn primary" data-act="kroger">' + ic('cart') + 'Set up Kroger</button>') + '</div>';
+    var rows = U.cartRows(), ready = rows.filter(function (x) { return x.pick && !c.off[x.it.id]; }), none = rows.filter(function (x) { return !x.pick; });
+    if (c.added) {
+      return html + '<div class="card pad-card krcdone">' + ic('check') + '<h3>In your Kroger cart</h3><p class="hint">' + c.added.length + ' item' + (c.added.length === 1 ? ' is' : 's are') + ' waiting in your cart at ' + esc(s.krLocName.split(',')[0]) + '. Pick pickup or delivery and pay in the Kroger app or on kroger.com.</p>' +
+        '<button class="btn primary wide" data-act="openurl" data-url="https://www.kroger.com/cart">' + ic('cart') + 'Open my Kroger cart ↗</button><button class="btn wide" data-act="krcchk">' + ic('check') + 'Check them off my list</button></div></div>';
+    }
+    var why = c.why === 'phone' ? 'Signing in to Kroger works in the app on your phone.' : c.why === 'denied' ? 'Kroger sign-in was cancelled.' : c.why ? KR.why(c.why) : '';
+    if (!KR.signedIn()) {
+      html += '<div class="card pad-card krsign"><h3>' + ic('user') + 'Sign in to your Kroger account</h3><p class="hint">Once. The cart is yours, so Kroger asks you to sign in. Hearth &amp; Mise only adds things to it; it never orders or pays.</p>' +
+        '<details class="krsetup"><summary>First time? One step at developer.kroger.com</summary><ol><li>Open your app there (the one your two codes came from) and edit it.</li><li>Make sure <b>Cart</b> is one of its APIs.</li><li>Add this Redirect URI, exactly:<br><code>' + esc(KR.REDIRECT) + '</code></li><li>Save, then come back here.</li></ol></details>' +
+        (why ? '<p class="hint warn">' + ic('info') + esc(why) + '</p>' : '') +
+        '<button class="btn primary wide" data-act="krsignin"' + (c.busy ? ' disabled' : '') + '>' + ic('user') + esc(c.busy || 'Sign in to Kroger') + '</button></div>';
+    } else if (why) html += '<p class="hint warn pad-x">' + ic('info') + esc(why) + '</p>';
+    html += '<p class="hint pad-x">What is still on your list. Each goes in as the product its Kroger price or page came from. Tap a row to leave it out.</p>';
+    if (none.length) html += '<div class="pad-x"><button class="btn wide" data-act="krcfind"' + (c.find ? ' disabled' : '') + '>' + ic('search') + (c.find ? 'Finding ' + c.find.n + ' of ' + c.find.items.length + '…' : 'Find products for ' + none.length + ' more') + '</button></div>';
+    html += '<div class="card krcart">' + rows.map(function (x) {
+      var id = x.it.id, off = c.off[id] || !x.pick, q = U.cartQty(id);
+      return '<div class="krci' + (off ? ' off' : '') + '"><button class="krcl" data-act="krcoff" data-id="' + id + '"' + (x.pick ? '' : ' disabled') + '><span class="box">' + ic('check') + '</span><span><b>' + esc(x.it.name) + '</b><small>' + (x.pick ? esc(x.pick.what || 'Kroger product') : 'No Kroger product yet') + '</small></span></button>' +
+        (x.pick ? '<span class="krq"><button data-act="krcq" data-id="' + id + '" data-d="-1" aria-label="Fewer">' + ic('minus') + '</button><b class="mono">' + q + '</b><button data-act="krcq" data-id="' + id + '" data-d="1" aria-label="More">' + ic('plus') + '</button></span>' : '') + '</div>';
+    }).join('') + '</div>' +
+      (KR.signedIn() ? '<p class="hint pad-x faint">Signed in to Kroger. <button class="link" data-act="krsignout">Sign out</button></p>' : '') + '<div class="pad tall"></div></div>' +
+      '<div class="dock"><button class="btn primary wide big" data-act="krcgo"' + (ready.length && KR.signedIn() && !c.busy ? '' : ' disabled') + '>' + ic('cart') + (c.busy && KR.signedIn() ? esc(c.busy) : 'Add ' + ready.length + ' item' + (ready.length === 1 ? '' : 's') + ' to cart') + '</button></div>';
+    return html;
   };
   U.grocPrice = function (it) {
     var c = W.grocCost(it);

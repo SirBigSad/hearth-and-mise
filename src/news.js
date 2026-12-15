@@ -3,14 +3,14 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'krmatch1',
-    title: 'Better Kroger matches',
+    id: 'krcart1',
+    title: 'Add to your Kroger cart',
     items: [
-      'Kroger searches look for the food itself: "very fresh bananas" are bananas, "zest of 1 orange" is an orange, "ground cloves" are cloves.',
-      'Molasses is no longer matched to molasses cookies, an orange to orange juice, or garlic to garlic powder, unless the recipe asks for it.',
-      'When nothing fits, it tries a simpler search (orange zest, then an orange) before giving up.',
-      'Prices saved from the wrong product are marked "Wrong product?" on Prices, with Look them up again to fix them.',
-      'From the last build: swipe a food right on a recipe, the grocery list or Prices to open its Kroger page.'
+      'The grocery list has an Add to Kroger cart button: what is still to buy goes into your own Kroger cart, as the products your prices came from.',
+      'Change how many of each, or tap a row to leave it out. Foods with no Kroger product yet can be found right there.',
+      'The first time, sign in to your Kroger account in a window inside the app. Before that, add the Cart API and the redirect address shown on the page to your app at developer.kroger.com.',
+      'It only fills the cart. You pick pickup or delivery and pay in the Kroger app, and can check the items off your list.',
+      'From the last build: Kroger searches look for the food itself, and wrong products are flagged on Prices.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

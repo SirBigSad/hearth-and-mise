@@ -1061,3 +1061,28 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .krdoubt p { margin: 0; font-size: 14px; line-height: 1.4; }
 .krdoubt .btn { grid-column: 1 / -1; }
 .from.warnc { color: var(--amber); font-weight: 700; }
+
+/* ---------- add to Kroger cart ---------- */
+.krcartbtn { margin-top: 10px; }
+.krsign h3, .krcdone h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 17px; }
+.krcdone { text-align: center; display: grid; gap: 10px; justify-items: center; }
+.krcdone > .i { width: 40px; height: 40px; color: var(--sage); }
+.krcdone .btn { width: 100%; }
+.krsetup { margin: 8px 0 12px; font-size: 14px; }
+.krsetup summary { color: var(--sage); font-weight: 700; cursor: pointer; }
+.krsetup ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
+.krsetup code { display: inline-block; margin-top: 4px; padding: 4px 8px; border-radius: 8px; background: var(--bg-2); user-select: all; word-break: break-all; }
+.krcart { padding: 0; }
+.krci { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.krci:last-child { border-bottom: 0; }
+.krcl { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; min-width: 0; }
+.krcl > span:last-child { display: grid; min-width: 0; }
+.krcl small { color: var(--ink-3, #888); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.krcl .box { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line-2); display: grid; place-items: center; background: var(--sage); border-color: var(--sage); color: #fff; }
+.krcl .box .i { width: 16px; height: 16px; }
+.krci.off .box { background: none; border-color: var(--line-2); color: transparent; }
+.krci.off b { opacity: .55; }
+.krq { flex: none; display: flex; align-items: center; gap: 6px; }
+.krq button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--card); display: grid; place-items: center; color: var(--ink); }
+.krq button .i { width: 16px; height: 16px; }
+.krq b { min-width: 22px; text-align: center; }
