@@ -616,7 +616,7 @@
     },
     krall: function () {
       if (!KR.hasStore()) return ACT.kroger();
-      var names = K.priceList().filter(function (x) { return !K.priceOf(x.name) && !S.isStaple(x.key); }).slice(0, 30).map(function (x) { return x.name; });
+      var names = K.priceList().filter(function (x) { return (!K.priceOf(x.name) && !S.isStaple(x.key)) || KR.doubt(x.name); }).slice(0, 30).map(function (x) { return x.name; });
       krStart(names, '');
     },
     // Every food's page on kroger.com (Settings, Grocery).
@@ -637,6 +637,15 @@
       });
     },
     krlinkstop: function () { if (V.krlinks) { V.krlinks.stopped = true; V.krlinks.done = true; } A.buzz('tick'); },
+    // Look again at Kroger prices that look like the wrong product (one, or all of them).
+    krredo: function (el) {
+      if (!KR.hasStore()) return ACT.kroger();
+      var one = el.getAttribute('data-v');
+      var names = one ? [one] : KR.doubts().map(function (x) { return x.name; });
+      if (!names.length) return;
+      V.sheet = null;
+      krStart(names, '');
+    },
     krsel: function (el) { var run = V.krrun, x = run && run.items[+el.getAttribute('data-i')], j = +el.getAttribute('data-p'); if (!x) return; x.pick = x.pick === j ? -1 : j; A.buzz('tick'); },
     krsave: function () {
       var run = V.krrun; if (!run || !run.done) return;

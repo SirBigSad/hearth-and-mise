@@ -1056,3 +1056,8 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .krtag.go { background: #1d5fa8; }
 .krgo { color: var(--sage, #6b8f71); font-size: 18px; }
 .krlbtns { display: grid; gap: 8px; margin: 6px 0 10px; }
+.krdoubt { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: start; padding: 12px; margin: 8px 0; border-radius: 14px; background: var(--amber-soft); color: var(--ink); }
+.krdoubt > .i { color: var(--amber); margin-top: 2px; }
+.krdoubt p { margin: 0; font-size: 14px; line-height: 1.4; }
+.krdoubt .btn { grid-column: 1 / -1; }
+.from.warnc { color: var(--amber); font-weight: 700; }

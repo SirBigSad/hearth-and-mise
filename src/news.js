@@ -3,14 +3,14 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'krswipe1',
-    title: 'Swipe a food to Kroger',
+    id: 'krmatch1',
+    title: 'Better Kroger matches',
     items: [
-      'Swipe a food to the right on a recipe, the grocery list or Prices, and its Kroger page opens.',
-      'A little Kroger tag shows behind the row as you swipe; let go past it to open the page.',
-      'Settings, Grocery, Get all Kroger pages finds the exact product for every food you cook and buy, and keeps them.',
-      'A food with no page yet opens a Kroger search for it, so swiping works even before Kroger is set up.',
-      'Also from the last build: tap a Kroger price with a little ↗ to open the product.'
+      'Kroger searches look for the food itself: "very fresh bananas" are bananas, "zest of 1 orange" is an orange, "ground cloves" are cloves.',
+      'Molasses is no longer matched to molasses cookies, an orange to orange juice, or garlic to garlic powder, unless the recipe asks for it.',
+      'When nothing fits, it tries a simpler search (orange zest, then an orange) before giving up.',
+      'Prices saved from the wrong product are marked "Wrong product?" on Prices, with Look them up again to fix them.',
+      'From the last build: swipe a food right on a recipe, the grocery list or Prices to open its Kroger page.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

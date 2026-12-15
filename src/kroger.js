@@ -83,10 +83,45 @@
   };
 
   // ---------- products ----------
-  // What to search for: the ingredient without the counting words.
+  // What to search for: the food itself, without amounts, counting words or how it is cut or how ripe.
+  // "zest of 1 orange" is an orange, "very fresh bananas" are bananas, "ground cloves" stay cloves.
+  var SOFT = ['very', 'fresh', 'freshly', 'ripe', 'overripe', 'over-ripe', 'extra', 'extra-large', 'jumbo', 'large', 'small', 'medium', 'big', 'good', 'quality', 'best', 'organic',
+    'squeezed', 'chopped', 'minced', 'diced', 'sliced', 'grated', 'shredded', 'crumbled', 'peeled', 'packed', 'softened', 'melted', 'room', 'temperature', 'cold', 'warm', 'hot',
+    'boneless', 'skinless', 'bone-in', 'skin-on', 'cooked', 'uncooked', 'raw', 'finely', 'roughly', 'thinly', 'coarsely', 'lightly', 'firmly', 'about', 'plus', 'more', 'optional', 'divided',
+    'trimmed', 'halved', 'quartered', 'pitted', 'rinsed', 'drained', 'zested', 'juiced', 'cubed', 'mashed', 'beaten', 'sifted', 'toasted', 'store-bought', 'homemade', 'leftover', 'day-old', 'heaping', 'scant', 'level', 'a', 'an', 'the', 'of', 'and', 'or', 'to', 'for', 'serving', 'taste'];
+  var COUNT = ['sprig', 'sprigs', 'bunch', 'bunches', 'head', 'heads', 'stalk', 'stalks', 'piece', 'pieces', 'fillet', 'fillets', 'can', 'cans', 'jar', 'jars', 'package', 'packages', 'pkg', 'bag', 'bags', 'box', 'boxes', 'handful', 'pinch', 'dash', 'slice', 'slices', 'wedge', 'wedges'];
+  var SAME = /(ss|us|is|molasses|grits|series|species)$/;
+  function single(w) { return SAME.test(w) || w.length < 4 ? w : P.singular(w); }
+  function words(item) {
+    var l = P.line(String(item || '')), base = l.q != null && l.item ? l.item : String(item || '');
+    var t = base.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/,.*$/, ' ');
+    // "zest of 1 orange", "juice and zest of 2 limes", "1 orange, zested": the fruit itself.
+    t = t.replace(/^\s*(the\s+)?(finely\s+grated\s+)?(zest|juice|rind|peel|wedges?|slices?|segments?)(\s+(and|&)\s+(zest|juice|rind|peel))?\s+(of|from)\s+/, '');
+    var w = t.replace(/[^a-z' -]/g, ' ').split(/\s+/).filter(function (x) { return x && x !== '-' && SOFT.indexOf(x) < 0; });
+    var has = function (x) { return w.indexOf(x) >= 0; };
+    w = w.filter(function (x, i) {
+      if (/^cloves?$/.test(x)) return !has('garlic');
+      if (/^(leaf|leaves)$/.test(x)) return /^(bay|lime|kaffir|curry|banana|grape)$/.test(w[i - 1] || '');
+      return COUNT.indexOf(x) < 0;
+    });
+    if (w.length) w[w.length - 1] = single(w[w.length - 1]);
+    return w;
+  }
   KR.term = function (item) {
-    var l = P.line(String(item || '')), base = l.q != null && l.item ? l.item : item;
-    return P.key(base).split(' ').filter(function (w) { return ['clove', 'cloves', 'sprig', 'sprigs', 'leaf', 'leaves', 'bunch', 'head', 'stalk', 'stalks', 'piece', 'pieces', 'fillet', 'fillets', 'large', 'small', 'medium'].indexOf(w) < 0; }).join(' ') || P.key(base);
+    var w = words(item);
+    return w.join(' ') || P.key(item);
+  };
+  // Simpler searches to try when the first finds nothing that fits: "orange zest" → "orange", "dark brown sugar" → "brown sugar".
+  KR.terms = function (item) {
+    var w = words(item), out = [];
+    var add = function (x) { x = x.trim(); if (x && out.indexOf(x) < 0) out.push(x); };
+    add(w.join(' ') || P.key(item));
+    var core = w.filter(function (x) { return !/^(zest|rind|peel)$/.test(x); });
+    if (core.length && core.length < w.length) add(core.join(' '));
+    if (w.length > 2) add(w.slice(-2).join(' '));
+    var last = w[w.length - 1];
+    if (last === 'zest' || last === 'rind' || last === 'peel') add(w.slice(0, -1).join(' '));
+    return out.slice(0, 3);
   };
   // A product from Kroger's answer, made plain: its name, size, regular and sale price.
   KR.product = function (p) {
@@ -122,6 +157,8 @@
   };
   // How well a product's name fits the ingredient, 0 to about 1.
   var AWAY = ['seasoning', 'sauce', 'dressing', 'flavored', 'flavoured', 'snack', 'chips', 'mix', 'candy', 'drink', 'soda', 'bar', 'bars', 'cereal', 'baby', 'pet', 'dog', 'cat', 'spray', 'soap', 'cleaner', 'frozen meal', 'kit', 'cookie', 'cookies', 'crackers', 'cracker', 'ice cream', 'pudding', 'frosting', 'cupcakes', 'muffins', 'donuts', 'popcorn', 'pretzels', 'gum', 'candies', 'gummies', 'lollipop', 'cake mix'];
+  // A different form of the food: fine when the recipe asks for it ("orange juice"), not for "orange".
+  var FORM = ['juice', 'juices', 'powder', 'powdered', 'extract', 'jam', 'jelly', 'preserves', 'marmalade', 'syrup', 'yogurt', 'chips', 'paste', 'puree', 'soup', 'bread', 'pie', 'cake', 'oil', 'vinegar', 'salad', 'flavor', 'scented', 'concentrate', 'smoothie', 'lemonade', 'tea', 'wine', 'liqueur'];
   KR.fit = function (item, p) {
     var want = KR.term(item).split(' ').filter(Boolean), name = ' ' + String(p.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ') + ' ';
     if (!want.length) return 0;
@@ -133,20 +170,45 @@
     var score = hit / want.length;
     var words = name.trim().split(/\s+/).length;
     score -= Math.max(0, words - want.length - 2) * 0.03;
-    AWAY.forEach(function (a) { if (name.indexOf(' ' + a + ' ') >= 0 && want.join(' ').indexOf(a) < 0) score -= 0.35; });
+    var wanted = ' ' + want.join(' ') + ' ';
+    var asked = function (a) { return wanted.indexOf(' ' + a.replace(/e?s$/, '')) >= 0; };
+    AWAY.forEach(function (a) { if (name.indexOf(' ' + a + ' ') >= 0 && !asked(a)) score -= 0.6; });
+    FORM.forEach(function (a) { if (name.indexOf(' ' + a + ' ') >= 0 && !asked(a)) score -= 0.3; });
     if (!p.regular && !p.promo) score -= 0.5;
     if (/^kroger|simple truth|private selection/i.test(p.brand || '')) score += 0.04;
     return score;
   };
+  // Searches the food's own words first; when nothing fits, a simpler wording ("orange zest", then "orange").
   KR.search = function (item, done) {
-    var s = db().set;
-    get('products?filter.term=' + enc(KR.term(item)) + '&filter.locationId=' + enc(s.krLoc) + '&filter.limit=12', function (ok, data, why) {
-      if (!ok) return done(null, why);
-      var list = ((data && data.data) || []).map(KR.product).filter(function (p) { return p.regular || p.promo; });
-      list.forEach(function (p) { p.fit = KR.fit(item, p); });
-      list.sort(function (a, b) { return b.fit - a.fit || a.regular - b.regular; });
-      done(list.slice(0, 6));
-    });
+    var s = db().set, terms = KR.terms(item), all = [], seen = {}, k = 0;
+    (function next() {
+      var term = terms[k++];
+      get('products?filter.term=' + enc(term) + '&filter.locationId=' + enc(s.krLoc) + '&filter.limit=12', function (ok, data, why) {
+        if (!ok) return all.length ? finish() : done(null, why);
+        ((data && data.data) || []).map(KR.product).forEach(function (p) {
+          if (!(p.regular || p.promo) || seen[p.id || p.name]) return;
+          seen[p.id || p.name] = 1;
+          p.fit = Math.max(KR.fit(item, p), k > 1 ? KR.fit(term, p) - 0.05 : -9);
+          all.push(p);
+        });
+        if (all.some(function (p) { return p.fit >= 0.5; }) || k >= terms.length) return finish();
+        next();
+      });
+    })();
+    function finish() {
+      all.sort(function (a, b) { return b.fit - a.fit || a.regular - b.regular; });
+      done(all.slice(0, 6));
+    }
+  };
+  // The foods with a doubtful Kroger price, one per saved price.
+  KR.doubts = function () {
+    var seen = [];
+    return K.priceList().filter(function (x) { var e = KR.doubt(x.name) && K.priceOf(x.name); if (!e || seen.indexOf(e) >= 0) return false; seen.push(e); return true; });
+  };
+  // A saved Kroger price whose product does not look like the food (saved before matching got better).
+  KR.doubt = function (name) {
+    var e = K.priceOf(name);
+    return !!(e && e.from === 'Kroger' && e.what && KR.fit(name, { name: e.what, regular: 1, brand: '' }) < 0.5);
   };
   KR.priceOf = function (p) { return db().set.krSale && p.promo && p.promo < p.regular ? p.promo : (p.regular || p.promo); };
 
@@ -197,13 +259,14 @@
     u = x ? KR.link(x) : '';
     return u ? { what: x.what || '', url: u } : null;
   };
+  KR.doubtLink = function (name) { var x = KR.pageOf(name); return !!(x && x.what && KR.fit(name, { name: x.what, regular: 1, brand: '' }) < 0.5); };
   KR.linkOf = function (name) { var x = KR.pageOf(name); return x ? x.url : ''; };
   // A search on kroger.com, for a food with no product page yet.
   KR.searchLink = function (name) { return 'https://www.kroger.com/search?query=' + enc(KR.term(name)); };
   // Every food worth a page: what your recipes use and what is on your list. Water and salt left out.
   KR.linkNames = function (all) {
     var seen = {}, out = [];
-    var add = function (n) { var k = P.key(n); if (!k || seen[k] || /^(water|ice|ice water|hot water|cold water|warm water)$/.test(k)) return; seen[k] = 1; if (all || !KR.linkOf(n)) out.push(n); };
+    var add = function (n) { var k = P.key(n); if (!k || seen[k] || /^(water|ice|ice water|hot water|cold water|warm water)$/.test(k)) return; seen[k] = 1; if (all || !KR.linkOf(n) || KR.doubtLink(n)) out.push(n); };
     db().groc.forEach(function (g) { if (g.name) add(g.name); });
     K.priceList().forEach(function (x) { add(x.name); });
     return out;

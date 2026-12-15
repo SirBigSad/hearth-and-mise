@@ -151,6 +151,12 @@ var n = 0, errs = [], p = null;
   await p.evaluate(function () { HM.APP.go({ s: 'prices' }); }); await swipe('.srow[data-kr]', 100, true); await shot('prices-swipe-kroger'); await p.mouse.up(); await p.waitForTimeout(250);
   if ((await p.evaluate(function () { return window.__opened.length; })) !== 2) throw new Error('swipe on Prices did not open Kroger');
   if (await p.$('.sheet')) throw new Error('a swipe also tapped the row');
+  await p.evaluate(function () { var K = HM.K, n = K.priceList()[0].name, e = K.priceSet(n, '4.29', '12 oz'); e.from = 'Kroger'; e.what = 'Archway Cookies Classic Soft Iced Molasses Cookies'; e.kid = '0001111060999'; HM.APP.render(); });
+  await shot('prices-wrong-product');
+  if (!(await p.$('.krdoubt'))) throw new Error('no warning for a wrong product');
+  await p.evaluate(function () { HM.APP.sheet('price', { v: HM.K.priceList()[0].name }); }); await shot('price-wrong-product'); await shut();
+  await p.evaluate(function () { HM.V.sheet = null; HM.APP.render(); }); await tap('.krdoubt [data-act="krredo"]'); await p.waitForTimeout(1200); await shot('kroger-redo');
+  await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); });
   await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); }); await tap('[data-act="tab"][data-v="cook"]');
   // Deciding, spending and remembering: a year of cooks with photos, tastes and prices first.
   await p.evaluate(function () {

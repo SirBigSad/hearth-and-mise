@@ -530,7 +530,49 @@ var asyncDone3 = asyncDone2.then(function () {
   });
 });
 
-asyncDone3.then(function () {
+// ---------- searching for the right thing ----------
+(function () {
+  var KR = HM.KR, f = function (i, n) { return KR.fit(i, { name: n, regular: 1, brand: '' }); };
+  eq(KR.term('1/4 cup molasses'), 'molasses', 'molasses stays molasses');
+  eq(KR.term('3 very fresh bananas'), 'banana', 'very fresh bananas are bananas');
+  eq(KR.term('zest of 1 orange'), 'orange', 'zest of an orange is an orange');
+  eq(KR.term('juice and zest of 2 limes'), 'lime', 'juice and zest of limes are limes');
+  eq(KR.term('1 orange, zested and juiced'), 'orange', 'an orange, zested');
+  eq(KR.term('1/4 tsp ground cloves'), 'ground clove', 'ground cloves are not garlic cloves');
+  eq(KR.term('4 garlic cloves'), 'garlic', 'garlic cloves are garlic');
+  eq(KR.term('2 bay leaves'), 'bay leaf', 'bay leaves keep the leaf');
+  eq(KR.term('fresh basil leaves'), 'basil', 'basil leaves are basil');
+  eq(KR.terms('1 tbsp orange zest'), ['orange zest', 'orange'], 'orange zest falls back to an orange');
+  ok(f('molasses', 'Archway Cookies Classic Soft Iced Molasses Cookies') < 0.5 && f('molasses', "Grandma's Original Molasses") > 0.9, 'molasses cookies are never picked for molasses');
+  ok(f('orange', 'Navel Oranges') > f('orange', 'Simple Truth Orange Juice') && f('orange juice', 'Simple Truth Orange Juice') > 0.9, 'an orange is not orange juice, unless asked');
+  ok(f('garlic', 'Garlic Bulb') > f('garlic', 'McCormick Garlic Powder') && f('garlic powder', 'McCormick Garlic Powder') > 0.9, 'garlic is not garlic powder, unless asked');
+  ok(f('chocolate chips', 'Nestle Toll House Semi-Sweet Chocolate Chips') > 0.8 && f('bananas', 'Banana Chips') < 0.5, 'chocolate chips are fine; banana chips are not bananas');
+})();
+var asyncDone4 = asyncDone3.then(function () {
+  return new Promise(function (resolve) {
+    var keep = HM.db, keepSend = KR.send, urls = [];
+    HM.db = S.fresh();
+    HM.db.set.krId = 'id'; HM.db.set.krSecret = 'secret'; HM.db.set.krLoc = '01400943'; HM.db.set.krLocName = 'Kroger Test';
+    KR.forget();
+    var prod = function (id, d) { return { productId: id, description: d, brand: 'X', items: [{ size: '1 ct', price: { regular: 1.5 } }] }; };
+    KR.send = function (o) {
+      urls.push(o.url);
+      var t = /token/.test(o.url) ? { access_token: 'T', expires_in: 1800 } : /term=orange%20zest/.test(o.url) ? { data: [prod('0001', 'Orange Zest Body Scrub Soap')] } : { data: [prod('0002', 'Navel Oranges'), prod('0003', 'Simple Truth Orange Juice')] };
+      setTimeout(function () { KR.answer({ ok: true, code: 200, text: JSON.stringify(t) }); }, 1);
+    };
+    KR.search('1 tbsp orange zest', function (list) {
+      ok(list && list[0].name === 'Navel Oranges' && urls.filter(function (u) { return /products/.test(u); }).length === 2, 'nothing fits orange zest, so it searches for an orange', list && list.map(function (p) { return p.name; }));
+      K.priceSet('molasses', '4.29', '12 oz'); var e = K.priceOf('molasses'); e.from = 'Kroger'; e.what = 'Archway Cookies Classic Soft Iced Molasses Cookies';
+      ok(KR.doubt('molasses'), 'a saved price for molasses cookies is flagged as the wrong product');
+      K.priceSet('butter', '3.99', '1 lb'); e = K.priceOf('butter'); e.from = 'Kroger'; e.what = 'Kroger Unsalted Butter Sticks';
+      ok(!KR.doubt('butter'), 'a right product is not flagged');
+      KR.send = keepSend; HM.db = keep;
+      resolve();
+    });
+  });
+});
+
+asyncDone4.then(function () {
   console.log(passes + ' passed, ' + fails + ' failed');
   process.exit(fails ? 1 : 0);
 });
