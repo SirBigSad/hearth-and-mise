@@ -1027,3 +1027,11 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .oopsrow.fixed > .i:first-child { color: var(--sage); }
 .oopsrow.fixed b { color: var(--ink-2); }
 .srow.alt .field { width: 96px; text-align: right; }
+
+/* ---------- kitchen equipment in steps ---------- */
+.gear { display: inline; font: inherit; color: inherit; text-decoration: underline solid var(--sage); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.ck-text .gear { text-decoration-thickness: 3px; }
+.tpic.xs { width: 30px; height: 22px; padding: 1px; border-radius: 6px; stroke-width: 4; background: transparent; }
+.gearchips { margin: 4px 0 6px; }
+.gearchips .chip { gap: 4px; padding-left: 6px; }
+.before .tick .link { text-align: left; font-weight: 600; }

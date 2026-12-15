@@ -156,16 +156,58 @@
     while ((m = re.exec(String(text || '')))) { var k = techOf[m[2].toLowerCase()]; if (k && out.indexOf(k) < 0) out.push(k); }
     return out;
   };
-  // Make the cooking words in a step's HTML tappable, once each, never inside a tag or a button.
-  K.techWrap = function (html) {
-    var re = techs(), seen = {}, depth = 0;
+  // Kitchen equipment in a step: "a whisk", "the Dutch oven". Words starting with ~ need "a", "the", "your" or "with" before them.
+  var gearRe = null, gearOf = {}, gearArt = {};
+  function gears() {
+    if (gearRe) return gearRe;
+    var words = [];
+    Object.keys(D.gear || {}).forEach(function (k) {
+      D.gear[k].w.forEach(function (w) { var art = w.charAt(0) === '~'; w = art ? w.slice(1) : w; gearOf[w.toLowerCase()] = k; if (art) gearArt[w.toLowerCase()] = 1; words.push(w); });
+    });
+    words.sort(function (a, b) { return b.length - a.length; });
+    gearRe = new RegExp('(^|[^a-zà-ÿ])((?:(?:a|an|the|your|with|using)\\s+)?)(' + words.map(P.reEsc).join('|') + ')((?:e?s)?)(?![a-zà-ÿ])', 'gi');
+    return gearRe;
+  }
+  // The tool a word in a step names, or null ('the whisk' yes, 'whisk the eggs' no).
+  function gearHit(art, word) {
+    var w = word.toLowerCase(), k = gearOf[w];
+    if (!k || (gearArt[w] && !art)) return null;
+    return k;
+  }
+  K.gearFind = function (text) {
+    var re = gears(), m, out = [];
+    re.lastIndex = 0;
+    while ((m = re.exec(String(text || '')))) { var k = gearHit(m[2], m[3]); if (k && out.indexOf(k) < 0) out.push(k); }
+    return out;
+  };
+  // Wrap words in a step's HTML in buttons, once each, never inside a tag, a button or an amount.
+  function wrapText(html, fn) {
+    var depth = 0;
     return String(html).split(/(<[^>]*>)/).map(function (part) {
       if (part.charAt(0) === '<') {
         if (/^<(button|b)\b/i.test(part)) depth++;
         else if (/^<\/(button|b)>/i.test(part)) depth = Math.max(0, depth - 1);
         return part;
       }
-      if (depth) return part;
+      return depth ? part : fn(part);
+    }).join('');
+  }
+  K.gearWrap = function (html) {
+    var re = gears(), seen = {};
+    return wrapText(html, function (part) {
+      re.lastIndex = 0;
+      return part.replace(re, function (all, pre, art, word, pl) {
+        var k = gearHit(art, word);
+        if (!k || seen[k]) return all;
+        seen[k] = 1;
+        return pre + art + '<button class="gear" data-act="gear" data-v="' + k + '">' + word + pl + '</button>';
+      });
+    });
+  };
+  // Make the cooking words (and kitchen tools, first, so "baking sheet" isn't "bake") in a step's HTML tappable.
+  K.techWrap = function (html) {
+    var re = techs(), seen = {};
+    return wrapText(D.gear ? K.gearWrap(html) : html, function (part) {
       re.lastIndex = 0;
       return part.replace(re, function (all, pre, word) {
         var k = techOf[word.toLowerCase()];
@@ -173,7 +215,7 @@
         seen[k] = 1;
         return pre + '<button class="tech" data-act="tech" data-v="' + k + '">' + word + '</button>';
       });
-    }).join('');
+    });
   };
 
   // ---------- swaps ----------

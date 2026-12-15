@@ -48,6 +48,8 @@
     if (items.length) html += '<div class="lbl"><span>Before you start</span></div>' + items.map(function (x) {
       return '<div class="gitem' + (x.warn ? ' warn' : '') + '">' + ic(x.icon) + '<p>' + (x.html ? x.text : esc(x.text)) + (x.ahead && x.ahead.mins <= 120 ? ' <button class="link" data-act="aheadt" data-sec="' + x.ahead.mins * 60 + '" data-label="' + esc(x.ahead.what.charAt(0).toUpperCase() + x.ahead.what.slice(1)) + ' ready" data-tid="ahead-' + r.id + '-' + esc(x.ahead.what) + '">Remind me</button>' : '') + '</p></div>';
     }).join('');
+    var gc = U.gearChips(r);
+    if (gc) html += '<div class="lbl"><span>Get these out (tap one to see it)</span></div>' + gc;
     html += '<div class="lbl"><span>The steps</span></div><ol class="rf-steps">' + r.steps.map(function (s, n) {
       var w = wait[n], oo = G.oopsFor(r, s.id);
       return '<li><p>' + esc(P.stripTags(s.text)) + '</p>' + (w.w ? '<small class="rf-w">' + ic('bell') + 'Stay at the stove here. ' + esc(w.w) + '</small>' : '') + (oo ? '<small class="rf-w oops">' + ic('note') + 'Last time: ' + esc(G.oopsOf(oo.what).w.toLowerCase()) + (oo.text ? ', "' + esc(oo.text) + '"' : '') + '</small>' : '') + '</li>';
@@ -242,7 +244,44 @@
       srow('oopsp', 'note', 'Mistake notebook', n ? n + ' to watch next time' : 'What went wrong, kept for next time.') + '</div>';
   };
   U.guardGuides = function () {
-    return srow('season', 'leaf', 'Seasoning', 'How much salt, herbs, what goes with what.') + srow('science', 'spark', 'Why it works', 'Salt, acid, browning, gluten, soda and powder.') +
+    return srow('gearp', 'pot', 'Kitchen equipment', 'Every pan, tool and machine, drawn, and what to use instead.') + srow('season', 'leaf', 'Seasoning', 'How much salt, herbs, what goes with what.') + srow('science', 'spark', 'Why it works', 'Salt, acid, browning, gluten, soda and powder.') +
       srow('bakep', 'scale', 'Baking right', 'Pans, high altitude, baking problems and fixes.') + srow('oopsp', 'note', 'Mistake notebook', 'Your notes on what went wrong.');
+  };
+})(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));
+// Kitchen equipment: the card for a tool named in a step, and the page of every tool.
+(function (HM) {
+  'use strict';
+  var U = HM.UI, K = HM.K, P = HM.P, D = HM.D, A = HM.Art, esc = P.esc, ic = A.icon;
+  var V = function () { return HM.V; };
+  U.gearPic = function (k, sm) { var g = D.gear[k]; return '<svg class="tpic' + (sm ? ' sm' : '') + '" viewBox="0 0 108 80" aria-hidden="true">' + (g ? g.pic : '') + '</svg>'; };
+  U.gearSheet = function (k) {
+    var g = D.gear[k];
+    if (!g) return '';
+    var row = function (t, v) { return v ? '<div class="bfl"><small>' + t + '</small><p>' + esc(v) + '</p></div>' : ''; };
+    return '<div class="sh-h"><h2>' + esc(g.name) + '</h2></div><div class="sh-b"><div class="tech-top">' + U.gearPic(k) + '<p class="big-p">' + esc(g.what) + '</p></div>' +
+      row('What it\'s for', g.use) + row('Tip', g.tip) + row('Don\'t have one?', g.alt) + '</div>';
+  };
+  // Tools named in a recipe's steps, as small chips.
+  U.gearChips = function (r) {
+    var ks = K.gearFind(r.steps.map(function (s) { return s.text; }).join(' \n '));
+    if (!ks.length) return '';
+    return '<div class="chips wrap tight gearchips">' + ks.map(function (k) { return '<button class="chip sm" data-act="gear" data-v="' + k + '">' + U.gearPic(k, true).replace('tpic sm', 'tpic xs') + esc(D.gear[k].name.replace(/ \(.*\)$/, '')) + '</button>'; }).join('') + '</div>';
+  };
+  U.gearP = function () {
+    var q = (V().gearq || '').toLowerCase();
+    return U.bar('Kitchen equipment') + '<div class="scroll" data-key="gearp"><p class="hint pad-x">What each pan, tool and machine is, what it\'s for, and what to use if you don\'t have one. In a recipe, tap an underlined tool in a step.</p>' +
+      '<label class="search pad-x2">' + ic('search') + '<input data-in="gearq" type="search" placeholder="Find a tool" value="' + esc(V().gearq || '') + '" autocomplete="off"></label><div id="gearres">' + U.gearList(q) + '</div><div class="pad"></div></div>';
+  };
+  U.gearList = function (q) {
+    var html = '';
+    D.gearGroups.forEach(function (grp) {
+      var ks = Object.keys(D.gear).filter(function (k) {
+        var g = D.gear[k];
+        return g.g === grp[0] && (!q || g.name.toLowerCase().indexOf(q) >= 0 || g.w.some(function (w) { return w.replace('~', '').toLowerCase().indexOf(q) >= 0; }));
+      });
+      if (!ks.length) return;
+      html += U.lbl(grp[1]) + '<div class="card">' + ks.map(function (k) { var g = D.gear[k]; return '<button class="srow link-row" data-act="gear" data-v="' + k + '">' + U.gearPic(k, true) + '<span><b>' + esc(g.name) + '</b><small>' + esc(g.use) + '</small></span>' + ic('next') + '</button>'; }).join('') + '</div>';
+    });
+    return html || '<p class="hint pad-x">Not in the guide yet.</p>';
   };
 })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));

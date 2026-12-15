@@ -296,6 +296,7 @@
         case 'season': return U.seasonP();
         case 'science': return U.scienceP();
         case 'bakep': return U.bakeP();
+        case 'gearp': return U.gearP();
       }
     }
     switch (V.tab) {
@@ -329,6 +330,7 @@
       case 'ingi': inner = U.ingSheet(s.v); break;
       case 'fixes': inner = U.fixesSheet(); break;
       case 'readfirst': inner = r ? U.readFirst(r) : ''; break;
+      case 'gear': inner = U.gearSheet(s.v); break;
       case 'oops': inner = r ? U.oopsSheet(r, s.v) : ''; break;
       case 'looks': inner = U.looksSheet(s.v); break;
       case 'fill': inner = U.fillSheet(); break;
@@ -728,6 +730,8 @@
     },
     oopsfix: function (el) { var r = recipeOf(el); if (!r) return; HM.G.oopsFix(r, el.getAttribute('data-id')); A.buzz('confirm'); A.toast('Good. Kept in the mistake notebook.', 'check', 2500); },
     oopsp: function () { A.push({ s: 'oopsp' }); },
+    gear: function (el) { var k = el.getAttribute('data-v'); if (!HM.D.gear[k]) return; V.sheet = { k: 'gear', v: k }; A.buzz('lift'); },
+    gearp: function () { V.sheet = null; A.push({ s: 'gearp' }); },
     season: function () { A.push({ s: 'season' }); },
     science: function () { A.push({ s: 'science' }); },
     bakep: function () { V.fixo = null; A.push({ s: 'bakep' }); },
@@ -1026,6 +1030,7 @@
     krzip: function (el) { HM.db.set.krZip = el.value.replace(/\D/g, '').slice(0, 5); S.changed(); },
     ingq: function (el) { V.ingq = el.value; var box = document.getElementById('ingres'); if (box) box.innerHTML = U.ingList(el.value.toLowerCase()); },
     storename: function (el) { var st = K.store(); st.name = P.clean(el.value).slice(0, 30) || 'My shop'; S.changed(); },
+    gearq: function (el) { V.gearq = el.value; var b = document.getElementById('gearres'); if (b) b.innerHTML = U.gearList(el.value.toLowerCase()); },
     alt: function (el) { HM.db.set.alt = Math.max(0, Math.min(15000, Math.round(+el.value || 0))); S.changed(); var b = document.getElementById('altres'); if (b) b.innerHTML = U.altRes(); },
     pamt: function (el) { var p = HM.db.pantry.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) { p.amt = P.clean(el.value).slice(0, 30); if (p.amt) p.have = true; S.changed(); } },
     pexp: function (el) { var p = HM.db.pantry.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) { p.exp = el.value; if (el.value) p.have = true; S.changed(); A.render(); } }

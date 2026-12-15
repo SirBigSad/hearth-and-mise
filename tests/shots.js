@@ -250,6 +250,17 @@ var n = 0, errs = [], p = null;
   await p.evaluate(function () { HM.V.stack = []; HM.APP.go({ s: 'learn' }); }); await scroll(700); await shot('learn-16');
   await p.evaluate(function () { HM.V.stack = []; HM.APP.go({ s: 'pantry' }); }); await scroll(600); await shot('pantry-amounts');
   await p.evaluate(function () { HM.V.stack = []; HM.APP.go({ s: 'settings' }); }); await scroll(420); await shot('settings-guards');
+  // Kitchen equipment: underlined tools in steps, their cards, the page.
+  await p.evaluate(function () { var r = HM.L.recipeFor('easy-sugarcookies'); HM.V.stack = []; HM.V.sheet = null; HM.APP.go({ s: 'recipe', id: r.id }); });
+  var gb = await p.$('.step .gear'); await gb.scrollIntoViewIfNeeded(); await p.waitForTimeout(150); await shot('step-tools');
+  await gb.click(); await p.waitForTimeout(150); await shot('tool-sheet'); await shut();
+  await p.evaluate(function () { var r = HM.L.recipeFor('easy-rolls'); HM.V.readSeen = {}; HM.APP.go({ s: 'recipe', id: r.id }); });
+  await tap('.dock [data-act="cook"]'); await p.evaluate(function () { var c = document.querySelector('.gearchips'); if (c) c.scrollIntoView(); }); await shot('read-first-tools');
+  await tap('[data-act="cookgo"]'); await p.evaluate(function () { HM.V.cook.step = 4; HM.APP.render(); }); await shot('cook-tools');
+  await tap('.ck-text .gear'); await shot('cook-tool-sheet'); await shut(); await p.evaluate(function () { HM.COOK.close(); HM.V.stack = []; HM.APP.render(); });
+  await p.evaluate(function () { HM.APP.go({ s: 'gearp' }); }); await shot('equipment'); await scroll(1400); await shot('equipment-2');
+  await p.fill('[data-in="gearq"]', 'whisk'); await p.waitForTimeout(150); await shot('equipment-search');
+  await p.evaluate(function () { HM.V.stack = []; HM.V.gearq = ''; HM.APP.go({ s: 'settings' }); });
   await scroll(0); await tap('[data-act="theme"][data-v="dark"]'); await tap('[data-act="back"]'); await shot('library-dark');
   await tap('.rcard'); await shot('recipe-dark');
   await tap('[data-act="back"]'); await tap('[data-act="tab"][data-v="groc"]'); await shot('grocery-dark');

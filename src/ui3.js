@@ -35,7 +35,7 @@
     return '<div class="card nut before open">' + head + '<div class="bf">' +
       '<div class="bfl"><small>How hard</small><p>' + U.levelChip(r) + (b.level.why.length && b.level.n > 1 ? ' <span class="faint">' + esc(b.level.why.join(', ')) + '</span>' : '') + '</p></div>' +
       '<div class="bfl"><small>Time</small><p>The recipe says ' + esc(P.fmtMins(b.listed) || 'nothing') + '. The first time, allow about <b>' + esc(P.fmtMins(b.first)) + '</b>, plus about ' + b.wash + ' minutes to wash up.</p></div>' +
-      (b.tools.length ? '<div class="bfl"><small>You\'ll need</small><ul class="tick">' + b.tools.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (b.tools.length ? '<div class="bfl"><small>You\'ll need</small><ul class="tick">' + b.tools.map(function (t) { var g = K.gearFind(t)[0]; return '<li>' + (g ? '<button class="link" data-act="gear" data-v="' + g + '">' + esc(t) + '</button>' : esc(t)) + '</li>'; }).join('') + '</ul></div>' : '') +
       (b.skills.length ? '<div class="bfl"><small>Skills it uses (tap one to learn it)</small><div class="chips wrap tight">' + b.skills.map(function (s) { return '<button class="chip sm" data-act="tech" data-v="' + s.k + '">' + esc(s.name) + '</button>'; }).join('') + '</div></div>' : '') +
       '<div class="row-btns"><button class="btn sm" data-act="mise" data-id="' + r.id + '">' + ic('list') + 'Get ready checklist</button><button class="btn sm ghost" data-act="safety">' + ic('info') + 'Food safety</button></div></div></div>';
   };

@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'data4', 'data5', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -464,6 +464,24 @@ var asyncDone2 = asyncDone.then(function () {
   ok(HM.L.addEasy() === 0, 'new kitchens already have them');
   ok(!K.dupes().length, 'lesson recipes are not duplicates of the samples');
   HM.db = keepDb;
+})();
+
+// ---------- kitchen equipment ----------
+(function () {
+  var w = K.techWrap('Whisk the eggs with a whisk in a large bowl, pour onto the baking sheet and bake. Use 2 skillets or a Dutch oven.');
+  ok(/data-act="tech" data-v="whisk">Whisk</.test(w) && /data-act="gear" data-v="whisk">whisk</.test(w), 'whisk the verb is a cooking word, a whisk is a tool', w);
+  ok(/data-v="sheet">baking sheet</.test(w) && /data-v="bake">bake</.test(w) && !/data-v="bake">baking/.test(w), 'baking sheet is a tool, bake is a word');
+  ok(/data-v="skillet">skillets</.test(w) && /data-v="dutch">Dutch oven</.test(w) && /data-v="bowl">large bowl</.test(w), 'plurals and two-word tools');
+  ok(K.gearFind('Brush the pastry with egg.').length === 0 && K.gearFind('Brush with a pastry brush.')[0] === 'brush', 'brush the verb is not a tool');
+  ok(K.gearFind('Use the scale. Scale the recipe.').length === 1, 'a scale only with "the"');
+  var w2 = K.techWrap('Heat <b>2 tbsp</b> oil in a <button class="tmr">skillet</button> then the skillet again in a skillet.');
+  ok((w2.match(/data-act="gear"/g) || []).length === 1 && /<button class="tmr">skillet<\/button>/.test(w2), 'once a step, never inside a button');
+  var bad = [];
+  Object.keys(HM.D.gear).forEach(function (k) { var g = HM.D.gear[k]; if (!g.name || !g.what || !g.use || !g.tip || !g.alt || !/<path|<rect|<circle|<ellipse/.test(g.pic) || !HM.D.gearGroups.some(function (x) { return x[0] === g.g; })) bad.push(k); });
+  ok(Object.keys(HM.D.gear).length >= 40 && !bad.length, 'every tool has a drawing, words and a group', bad);
+  var found = {};
+  HM.db.recipes.concat([]).forEach(function (r) { r.steps.forEach(function (s) { K.gearFind(s.text).forEach(function (k) { found[k] = 1; }); }); });
+  ok(Object.keys(found).length >= 5, 'the sample recipes name some tools', Object.keys(found));
 })();
 
 // ---------- what's new ----------
