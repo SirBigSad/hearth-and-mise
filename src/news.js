@@ -3,14 +3,14 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'gear1',
-    title: 'Kitchen equipment',
+    id: 'krlink1',
+    title: 'Tap through to Kroger',
     items: [
-      'Tools in steps are underlined in green, like cooking words: a whisk, a Dutch oven, a baking sheet, a colander and about 45 more.',
-      'Tap one to see a drawing of it, what it is, what it\'s for, a tip, and what to use if you don\'t have one.',
-      'Read it all first shows the tools to get out before you start, and Before you start\'s "You\'ll need" list is tappable.',
-      'A new Kitchen equipment guide (Kitchen tools, Guides) lists them all by pans, baking, hand tools, cutting and measuring, machines and wraps, with search.',
-      '"Whisk the eggs" stays a cooking word; "with a whisk" is the tool.'
+      'Prices from Kroger now link to the product: tap a price with a little ↗ on the grocery list, a product on Sales or Find cheaper, or See it at Kroger on a price.',
+      'It opens the product on kroger.com, or in the Kroger app if it is on your phone.',
+      'Better matches: a food like molasses is no longer matched to molasses cookies, candy or ice cream.',
+      'Prices you already have get their link the next time they are looked up (Check now on Sales, or Fill in prices).',
+      'Also new: tools in steps are underlined in green; tap one for a drawing and what it is for.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

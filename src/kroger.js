@@ -92,8 +92,18 @@
   KR.product = function (p) {
     var it = (p.items || [])[0] || {}, pr = it.price || {}, size = String(it.size || '').trim();
     var weight = /weight/i.test(it.soldBy || '');
-    return { id: p.productId, name: p.description || '', brand: p.brand || '', size: weight ? '1 lb' : size, regular: +pr.regular || 0, promo: +pr.promo || 0, weight: weight };
+    return { id: p.productId, uri: String(p.productPageURI || ''), name: p.description || '', brand: p.brand || '', size: weight ? '1 lb' : size, regular: +pr.regular || 0, promo: +pr.promo || 0, weight: weight };
   };
+  // The product's page on kroger.com (the Kroger app opens it, when it's installed): { id, uri, name } or a saved price { kid, kuri, what }.
+  KR.link = function (x) {
+    if (!x) return '';
+    var id = x.kid || x.id, uri = x.kuri || x.uri, name = x.what || x.name || 'item';
+    if (uri && /^\/p\//.test(uri)) return 'https://www.kroger.com' + uri.split('?')[0];
+    if (!id || !/^\d{6,14}$/.test(String(id))) return '';
+    var slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'item';
+    return 'https://www.kroger.com/p/' + slug + '/' + id;
+  };
+  var mark = function (e, p) { e.from = 'Kroger'; e.what = p.name; e.kid = p.id || ''; e.kuri = p.uri || ''; e.sale = !!(db().set.krSale && p.promo && p.promo < p.regular); };
   // "16 oz", "1 gal", "12 ct", "0.5 gal", "1 dozen", "1 each" as an amount the price book understands.
   KR.amount = function (size) {
     var s = String(size || '').toLowerCase().replace(/,/g, '');
@@ -111,7 +121,7 @@
     return v + ' ' + u;
   };
   // How well a product's name fits the ingredient, 0 to about 1.
-  var AWAY = ['seasoning', 'sauce', 'dressing', 'flavored', 'flavoured', 'snack', 'chips', 'mix', 'candy', 'drink', 'soda', 'bar', 'bars', 'cereal', 'baby', 'pet', 'dog', 'cat', 'spray', 'soap', 'cleaner', 'frozen meal', 'kit'];
+  var AWAY = ['seasoning', 'sauce', 'dressing', 'flavored', 'flavoured', 'snack', 'chips', 'mix', 'candy', 'drink', 'soda', 'bar', 'bars', 'cereal', 'baby', 'pet', 'dog', 'cat', 'spray', 'soap', 'cleaner', 'frozen meal', 'kit', 'cookie', 'cookies', 'crackers', 'cracker', 'ice cream', 'pudding', 'frosting', 'cupcakes', 'muffins', 'donuts', 'popcorn', 'pretzels', 'gum', 'candies', 'gummies', 'lollipop', 'cake mix'];
   KR.fit = function (item, p) {
     var want = KR.term(item).split(' ').filter(Boolean), name = ' ' + String(p.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ') + ' ';
     if (!want.length) return 0;
@@ -171,7 +181,7 @@
       if (x.pick < 0 || !x.list || !x.list[x.pick]) return;
       var p = x.list[x.pick], amt = KR.amount(p.size) || '1';
       var e = K.priceSet(x.name, KR.priceOf(p).toFixed(2), amt);
-      if (e) { e.from = 'Kroger'; e.what = p.name; e.sale = !!(db().set.krSale && p.promo && p.promo < p.regular); n++; }
+      if (e) { mark(e, p); n++; }
     });
     S.changed();
     return n;
@@ -226,7 +236,7 @@
       run.items.forEach(function (x) {
         var p = x.pick >= 0 && x.list[x.pick];
         if (!p || !p.promo || !p.regular || p.promo >= p.regular) return;
-        items.push({ name: x.name, key: x.key, what: p.name, size: p.size, regular: p.regular, promo: p.promo, off: Math.round((1 - p.promo / p.regular) * 100) });
+        items.push({ name: x.name, key: x.key, what: p.name, id: p.id || '', uri: p.uri || '', size: p.size, regular: p.regular, promo: p.promo, off: Math.round((1 - p.promo / p.regular) * 100) });
       });
       items.sort(function (a, b) { return b.off - a.off; });
       var old = db().sales;
@@ -276,7 +286,7 @@
   // Keep one product's price as the price for that food.
   KR.use = function (name, p) {
     var e = K.priceSet(name, KR.priceOf(p).toFixed(2), KR.amount(p.size) || '1');
-    if (e) { e.from = 'Kroger'; e.what = p.name; e.sale = !!(db().set.krSale && p.promo && p.promo < p.regular); S.changed(); }
+    if (e) { mark(e, p); S.changed(); }
     return e;
   };
   // Ingredients of a recipe that need a price (staples skipped).

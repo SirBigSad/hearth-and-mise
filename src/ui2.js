@@ -221,7 +221,8 @@
     var pe = K.priceOf(name) || {};
     return '<div class="sh-h"><h2>' + esc(name) + '</h2></div><div class="sh-b"><p class="hint">What you pay, and for how much. For example 3.99 for 1 lb, or 0.50 for 1.</p>' +
       '<div class="fl2"><label class="fl">Price (' + esc(K.cur()) + ')<input class="field num" data-f="pp" type="number" inputmode="decimal" step="0.01" value="' + esc(pe.p != null ? pe.p : '') + '"></label>' +
-      '<label class="fl">For<input class="field" data-f="pa" value="' + esc(pe.text || '1') + '" placeholder="1 lb"></label></div>' + U.priceHist(name) + '</div>' +
+      '<label class="fl">For<input class="field" data-f="pa" value="' + esc(pe.text || '1') + '" placeholder="1 lb"></label></div>' +
+      (HM.KR.link(pe) ? '<button class="btn wide krsee" data-act="openurl" data-url="' + esc(HM.KR.link(pe)) + '">' + ic('cart') + '<span>See it at Kroger<small>' + esc(pe.what || '') + '</small></span><i>↗</i></button>' : '') + U.priceHist(name) + '</div>' +
       '<div class="sh-f">' + (pe.p != null ? '<button class="btn" data-act="pricedel" data-v="' + esc(name) + '">Remove</button>' : '') + '<button class="btn primary wide" data-act="pricesave" data-v="' + esc(name) + '">Save</button></div>';
   };
   U.prices = function () {

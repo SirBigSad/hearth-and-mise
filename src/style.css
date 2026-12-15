@@ -1035,3 +1035,13 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .gearchips { margin: 4px 0 6px; }
 .gearchips .chip { gap: 4px; padding-left: 6px; }
 .before .tick .link { text-align: left; font-weight: 600; }
+
+/* ---------- links to Kroger ---------- */
+.gp.krl { color: inherit; text-decoration: underline dotted var(--accent); text-underline-offset: 4px; padding: 6px 0 6px 8px; }
+.gp.krl.sale { color: var(--sage); }
+.gp.krl i, .krname i, .krsee i { font-style: normal; color: var(--accent); font-size: .85em; margin-left: 2px; }
+.krname { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.4; text-decoration: underline dotted var(--accent); text-underline-offset: 3px; text-align: left; }
+.krname.big { display: inline; color: var(--ink); font-size: inherit; }
+.krsee { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; text-align: left; }
+.krsee span { flex: 1; display: flex; flex-direction: column; }
+.krsee small { color: var(--ink-2); font-weight: 500; font-size: 13px; }

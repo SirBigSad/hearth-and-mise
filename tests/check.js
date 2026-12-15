@@ -397,6 +397,7 @@ var asyncDone2 = asyncDone.then(function () {
           ok(x.alt && x.alt.name === 'Kroger 73% Lean Ground Beef Value Family Pack Tray' && x.save > 10, 'the family pack is cheaper per pound', x.save);
           if (x.alt) KR.use(x.name, x.alt);
           ok(K.priceOf('ground beef').p === 13.49 && K.priceOf('ground beef').text === '3 lb', 'the cheaper price is kept');
+          ok(K.priceOf('ground beef').kid === '4', 'the price remembers the Kroger product');
           resolve();
         });
       });
@@ -482,6 +483,17 @@ var asyncDone2 = asyncDone.then(function () {
   var found = {};
   HM.db.recipes.concat([]).forEach(function (r) { r.steps.forEach(function (s) { K.gearFind(s.text).forEach(function (k) { found[k] = 1; }); }); });
   ok(Object.keys(found).length >= 5, 'the sample recipes name some tools', Object.keys(found));
+})();
+
+// ---------- links to Kroger ----------
+(function () {
+  var KR = HM.KR;
+  var pr = KR.product({ productId: '0001111060903', description: 'Kroger® Large White Eggs', productPageURI: '/p/kroger-large-white-eggs/0001111060903?cid=dis.api.tpi_products-api_20240521_b:all_c:p_t:', items: [{ size: '12 ct', price: { regular: 2.99 } }] });
+  ok(KR.link(pr) === 'https://www.kroger.com/p/kroger-large-white-eggs/0001111060903', 'a product links to its page on kroger.com', KR.link(pr));
+  ok(KR.link({ id: '0001111060903', name: 'Kroger® Large White Eggs' }) === 'https://www.kroger.com/p/kroger-large-white-eggs/0001111060903', 'without a page address, one is made from the id');
+  ok(KR.link({ kid: '0001111060903', what: 'Eggs' }) === 'https://www.kroger.com/p/eggs/0001111060903' && KR.link({ p: 2 }) === '' && KR.link({ id: 'x' }) === '', 'a saved price links; a typed one does not');
+  var cookies = { name: 'Archway Cookies Classic Soft Iced Molasses Cookies', regular: 5.69, promo: 4.29 }, mol = { name: "Grandma's Original Molasses", regular: 4.99, promo: 0 };
+  ok(KR.fit('2 tsp molasses', mol) > KR.fit('2 tsp molasses', cookies) + 0.3, 'molasses is not molasses cookies', [KR.fit('2 tsp molasses', mol), KR.fit('2 tsp molasses', cookies)]);
 })();
 
 // ---------- what's new ----------

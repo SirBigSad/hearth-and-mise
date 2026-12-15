@@ -125,7 +125,7 @@ var n = 0, errs = [], p = null;
   await p.evaluate(function () { HM.APP.go({ s: 'kit' }); }); await tap('[data-act="kitchk"]'); await shot('starter-kitchen'); await tap('[data-act="back"]');
   // Kroger, with pretend answers from Kroger.
   await p.evaluate(function () {
-    var prod = function (id, d, size, r, pr) { return { productId: id, description: d, brand: 'Kroger', items: [{ size: size, price: { regular: r, promo: pr || 0 } }] }; };
+    var prod = function (id, d, size, r, pr) { return { productId: '000111106' + ('000' + id).slice(-4), description: d, brand: 'Kroger', items: [{ size: size, price: { regular: r, promo: pr || 0 } }] }; };
     HM.KR.send = function (o) {
       var t = /token/.test(o.url) ? { access_token: 'T', expires_in: 1800 } : /locations/.test(o.url) ? { data: [{ locationId: '01400943', name: 'Kroger Oakley', chain: 'KROGER', address: { addressLine1: '3100 Madison Rd', city: 'Cincinnati' } }, { locationId: '01400376', name: 'Kroger Hyde Park', address: { addressLine1: '3760 Paxton Ave', city: 'Cincinnati' } }] }
         : { data: [prod('1', 'Kroger ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]), '16 oz', 3.49, 2.99), prod('2', 'Simple Truth Organic ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]), '12 oz', 4.99), prod('3', 'Private Selection ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]) + ' Blend', '1 lb', 5.49)] };

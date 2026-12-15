@@ -227,7 +227,10 @@
   };
   U.grocPrice = function (it) {
     var c = W.grocCost(it);
-    return c ? '<b class="gp mono' + (c.sale ? ' sale' : '') + '">' + esc(K.money(c.cost)) + (c.packs > 1 ? '<small>' + c.packs + '×</small>' : '') + '</b>' : '';
+    if (!c) return '';
+    var url = KR.link(K.priceOf(it.name)), inner = esc(K.money(c.cost)) + (c.packs > 1 ? '<small>' + c.packs + '×</small>' : '');
+    // From Kroger: tap the price to see the product on kroger.com or in the Kroger app.
+    return url ? '<button class="gp mono krl' + (c.sale ? ' sale' : '') + '" data-act="openurl" data-url="' + esc(url) + '" aria-label="See it at Kroger">' + inner + '<i>↗</i></button>' : '<b class="gp mono' + (c.sale ? ' sale' : '') + '">' + inner + '</b>';
   };
 
   // ---------- Kroger sales ----------
@@ -248,13 +251,16 @@
     if (!s.items.length) return html + U.empty('check', 'Nothing on sale right now', 'None of the foods it checked are on sale at your store today. It looks again tomorrow.') + '</div>';
     html += U.lbl('On sale now') + s.items.map(function (x) {
       var rs = KR.saleRecipes(x.key).slice(0, 3);
-      return '<div class="card sale"><div class="sale-h"><span><b>' + esc(x.name) + '</b><small>' + esc(x.what) + (x.size ? ' · ' + esc(x.size) : '') + '</small></span><span class="sale-p"><b class="mono">' + esc(K.money(x.promo)) + '</b><s class="mono">' + esc(K.money(x.regular)) + '</s><em>' + x.off + '% off</em></span></div>' +
+      var url = KR.link(x);
+      return '<div class="card sale"><div class="sale-h"><span><b>' + esc(x.name) + '</b>' + (url ? '<button class="krname" data-act="openurl" data-url="' + esc(url) + '">' + esc(x.what) + (x.size ? ' · ' + esc(x.size) : '') + ' <i>↗</i></button>' : '<small>' + esc(x.what) + (x.size ? ' · ' + esc(x.size) : '') + '</small>') + '</span><span class="sale-p"><b class="mono">' + esc(K.money(x.promo)) + '</b><s class="mono">' + esc(K.money(x.regular)) + '</s><em>' + x.off + '% off</em></span></div>' +
         (rs.length ? '<div class="chips wrap tight">' + rs.map(function (r) { return '<button class="tag" data-act="open" data-id="' + r.id + '">' + esc(r.title) + '</button>'; }).join('') + '</div>' : '') +
-        '<div class="row-btns"><button class="btn sm" data-act="saleadd" data-v="' + esc(x.name) + '">' + ic('cart') + 'Add to list</button><button class="btn sm" data-act="saleprice" data-v="' + esc(x.key) + '">Use sale price</button></div></div>';
+        '<div class="row-btns"><button class="btn sm" data-act="saleadd" data-v="' + esc(x.name) + '">' + ic('cart') + 'Add to list</button><button class="btn sm" data-act="saleprice" data-v="' + esc(x.key) + '">Use sale price</button>' + (url ? '<button class="btn sm" data-act="openurl" data-url="' + esc(url) + '">' + ic('cart') + 'See at Kroger</button>' : '') + '</div></div>';
     }).join('');
     return html + '<div class="pad"></div></div>';
   };
 
+  // A product's name that opens it at Kroger.
+  var krName = function (p) { var url = KR.link(p); return url ? '<button class="krname big" data-act="openurl" data-url="' + esc(url) + '">' + esc(p.name) + ' <i>↗</i></button>' : esc(p.name); };
   // ---------- cheaper at Kroger ----------
   U.krCheap = function () {
     var run = V().krcheap;
@@ -266,8 +272,8 @@
     if (run.done && !found.length) html += U.empty('check', 'You\'re already on the cheap ones', 'Nothing on the list has a cheaper match at your store today.');
     html += found.map(function (x) {
       return '<div class="card cheap"><b class="ch-n">' + esc(x.name) + '</b>' +
-        '<div class="ch-r"><small>Usual pick</small><span>' + esc(x.base.name) + '<small>' + esc(x.base.size) + '</small></span><b class="mono">' + esc(K.money(KR.priceOf(x.base))) + '<small>' + esc(KR.unitText(x.base)) + '</small></b></div>' +
-        '<div class="ch-r alt"><small>Cheaper</small><span>' + esc(x.alt.name) + '<small>' + esc(x.alt.size) + '</small></span><b class="mono">' + esc(K.money(KR.priceOf(x.alt))) + '<small>' + esc(KR.unitText(x.alt)) + '</small></b></div>' +
+        '<div class="ch-r"><small>Usual pick</small><span>' + krName(x.base) + '<small>' + esc(x.base.size) + '</small></span><b class="mono">' + esc(K.money(KR.priceOf(x.base))) + '<small>' + esc(KR.unitText(x.base)) + '</small></b></div>' +
+        '<div class="ch-r alt"><small>Cheaper</small><span>' + krName(x.alt) + '<small>' + esc(x.alt.size) + '</small></span><b class="mono">' + esc(K.money(KR.priceOf(x.alt))) + '<small>' + esc(KR.unitText(x.alt)) + '</small></b></div>' +
         '<div class="row-btns"><em class="save">Saves about ' + x.save + '%</em><button class="btn sm' + (x.used ? ' on' : '') + '" data-act="cheapuse" data-v="' + esc(x.key) + '">' + (x.used ? ic('check') + 'Using this price' : 'Use this price') + '</button></div></div>';
     }).join('');
     return html + '<div class="pad"></div></div>';
