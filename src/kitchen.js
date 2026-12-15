@@ -93,7 +93,8 @@
       if (cut) {
         var rest = '';
         if (c0(cut[0]) && note.indexOf(cut[0]) >= 0) rest = note.slice(note.indexOf(cut[0]) + cut[0].length).replace(/^[\s,]+/, '');
-        out.cut.push({ id: i.id, text: cut[1] + ' ' + what + (rest && cut[0] === 'cut into' ? ' into ' + rest : '') });
+        var bare = what.replace(new RegExp('\\b' + cut[0] + '\\s+', 'i'), '');
+        out.cut.push({ id: i.id, text: cut[1] + ' ' + bare + (rest && cut[0] === 'cut into' ? ' into ' + rest : '') });
       }
       if (ready) out.ready.push({ id: i.id, text: ready[1] + ' ' + what });
       if (!cut && !ready && i.q != null) out.measure.push({ id: i.id, text: what });
@@ -441,8 +442,8 @@
   };
 
   // ---------- reading a step aloud ----------
-  K.speakText = function (r, n, factor, sys) {
-    var html = P.stepHTML(r.steps[n].text, r.ings, factor, sys, null);
+  K.speakText = function (r, n, factor, sys) { return K.sayText(P.stepHTML(r.steps[n].text, r.ings, factor, sys, null)); };
+  K.sayText = function (html) {
     return P.stripTags(html).replace(/°F/g, ' degrees Fahrenheit').replace(/°C/g, ' degrees Celsius').replace(/(\d)\s*[–-]\s*(\d)/g, '$1 to $2')
       .replace(/\btbsp\b/g, 'tablespoons').replace(/\btsp\b/g, 'teaspoons').replace(/\boz\b/g, 'ounces').replace(/\blb\b/g, 'pounds').replace(/(\d)\s?g\b/g, '$1 grams').replace(/(\d)\s?ml\b/g, '$1 milliliters');
   };

@@ -695,6 +695,38 @@ public class MainActivity extends Activity {
         try { w.stopLoading(); w.destroy(); } catch (Throwable ignored) { }
     }
 
+    private void callApi(String spec) {
+        new Thread(() -> {
+            try {
+                JSONObject o = new JSONObject(spec);
+                String url = o.optString("url", "");
+                if (!url.startsWith("https://api.kroger.com/")) { tell("api", json("ok", false, "code", 0, "why", "host")); return; }
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(20000);
+                String method = o.optString("method", "GET");
+                c.setRequestMethod(method);
+                JSONObject h = o.optJSONObject("headers");
+                if (h != null) { java.util.Iterator<String> it = h.keys(); while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.optString(k)); } }
+                String body = o.optString("body", "");
+                if ("POST".equals(method) && !body.isEmpty()) {
+                    c.setDoOutput(true);
+                    try (java.io.OutputStream out = c.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
+                }
+                int code = c.getResponseCode();
+                InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+                String text = "";
+                if (in != null) try (InputStream i2 = in) { text = new String(readAll(i2, 4 * 1024 * 1024), StandardCharsets.UTF_8); }
+                c.disconnect();
+                tell("api", json("ok", code < 400, "code", code, "text", text));
+            } catch (UnknownHostException e) {
+                tell("api", json("ok", false, "code", 0, "why", "offline"));
+            } catch (Throwable e) {
+                tell("api", json("ok", false, "code", 0, "why", "down"));
+            }
+        }).start();
+    }
+
     /** A recipe's photo from the web, kept on the phone so the recipe has it offline. */
     private void grabImage(String url) {
         new Thread(() -> {
@@ -805,6 +837,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void listen(String on) { runOnUiThread(() -> { if ("on".equals(on)) { if (!listening) startListening(); } else stopListening(); }); }
 
         @JavascriptInterface public void fetch(String url) { if (url != null && url.matches("(?i)https?://.+")) fetchPage(url); else tell("fetch", json("ok", false, "why", "bad link")); }
+
+        /** A request to Kroger's price service: {method, url, headers, body}. Answers cb('api', {ok, code, text}). Only api.kroger.com. */
+        @JavascriptInterface public void api(String spec) { callApi(spec); }
 
         @JavascriptInterface public void grab(String url) { if (url != null && url.matches("(?i)https?://.+")) grabImage(url); }
 

@@ -16,28 +16,38 @@
   // ---------- the database ----------
   S.blank = function () {
     return {
-      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, made: S.now(),
+      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
-        stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [] }
+        stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
+        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false }
     };
   };
   // A new kitchen: the sample recipes, three smart collections and the usual pantry staples.
   S.fresh = function () {
     var db = S.blank();
     HM.db = db;
-    D.samples.forEach(function (x, n) {
-      var r = S.make({ title: x.title, summary: x.summary, prep: x.prep, cook: x.cook, serves: x.serves, yieldUnit: x.yieldUnit || '',
-        course: x.course, cuisine: x.cuisine, tags: x.tags, ings: x.ings, steps: x.steps }, { type: 'sample', site: 'Hearth & Mise' }, 'The sample recipe');
-      r.art = x.art; r.sample = x.key; r.created -= (D.samples.length - n) * 1000; r.fav = n < 2;
-      if (x.rating) r.rating = x.rating;
+    var all = D.samples.concat(D.easy || []);
+    all.forEach(function (x, n) {
+      var r = S.sampleRecipe(x);
+      r.created -= (all.length - n) * 1000; r.fav = n < 2;
       db.recipes.push(r);
     });
+    db.set.easyIn = true;
     db.cols.push({ id: S.uid('c'), name: 'Quick, 30 minutes or less', icon: 'clock', rule: [{ f: 'time', op: '<=', v: 30 }], ids: [], made: S.now() });
     db.cols.push({ id: S.uid('c'), name: 'Vegetarian', icon: 'leaf', rule: [{ f: 'diet', v: 'Vegetarian' }], ids: [], made: S.now() });
     db.cols.push({ id: S.uid('c'), name: 'Not cooked yet', icon: 'spark', rule: [{ f: 'cooked', v: 'never' }], ids: [], made: S.now() });
     db.cols.push({ id: S.uid('c'), name: 'Weekend projects', icon: 'book', rule: null, ids: db.recipes.filter(function (r) { return r.tags.indexOf('Weekend') >= 0; }).map(function (r) { return r.id; }), made: S.now() });
     D.staples.forEach(function (s) { db.pantry.push({ id: S.uid('p'), name: s, key: P.key(s), always: true, have: true, exp: '' }); });
     return db;
+  };
+  // A sample recipe from the data files.
+  S.sampleRecipe = function (x) {
+    var r = S.make({ title: x.title, summary: x.summary, prep: x.prep, cook: x.cook, serves: x.serves, yieldUnit: x.yieldUnit || '',
+      course: x.course, cuisine: x.cuisine, tags: x.tags, ings: x.ings, steps: x.steps }, { type: 'sample', site: 'Hearth & Mise' }, 'The sample recipe');
+    if (x.art) r.art = x.art;
+    r.sample = x.key;
+    if (x.rating) r.rating = x.rating;
+    return r;
   };
   // Whatever was saved, made whole: fields added in later builds get their defaults, broken bits are dropped.
   S.upgrade = function (db) {
@@ -55,6 +65,7 @@
     if (!Array.isArray(db.left)) db.left = [];
     if (!db.prices || typeof db.prices !== 'object' || Array.isArray(db.prices)) db.prices = {};
     if (!Array.isArray(db.set.notDup)) db.set.notDup = [];
+    if (!db.kit || typeof db.kit !== 'object') db.kit = {};
     db.recipes = db.recipes.filter(function (r) { return r && r.id && Array.isArray(r.ings) && Array.isArray(r.steps); });
     db.recipes.forEach(function (r) {
       ['tags', 'journal', 'vers'].forEach(function (k) { if (!Array.isArray(r[k])) r[k] = []; });
@@ -473,7 +484,8 @@
   // ---------- exports ----------
   // The whole kitchen, as our own JSON (opens again with S.importJSON). Photos are added by the caller.
   S.backup = function (photos) {
-    return JSON.stringify({ app: 'Hearth & Mise', format: 1, saved: new Date().toISOString(), db: HM.db, photos: photos || {} });
+    // The Kroger codes stay on this phone: never in a backup.
+    return JSON.stringify({ app: 'Hearth & Mise', format: 1, saved: new Date().toISOString(), db: HM.db, photos: photos || {} }, function (k, v) { return k === 'krSecret' || k === 'krId' ? undefined : v; });
   };
   // A Schema.org Recipe for one recipe (what recipe websites use, so other apps can read it).
   S.schema = function (r, image) {

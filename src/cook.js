@@ -96,7 +96,7 @@
   // ---------- Cook Mode ----------
   C.state = function () { return V().cook; };
   C.open = function (r, step) {
-    V().cook = { id: r.id, step: Math.max(0, Math.min(step || 0, r.steps.length - 1)), done: false, drawer: false, rating: 0, touched: Date.now(), dim: false };
+    V().cook = { id: r.id, step: Math.max(0, Math.min(step || 0, r.steps.length - 1)), sub: 0, done: false, drawer: false, rating: 0, touched: Date.now(), dim: false };
     V().lastCook = { id: r.id, step: V().cook.step };
     HM.APP.awake(true);
     C.sensors(true);
@@ -106,8 +106,18 @@
   C.say = function (force) {
     var c = C.state(), r = c && S.get(c.id);
     if (!r || c.done || (!force && !db().set.speak)) return;
-    var sc = U.scaleOf(r);
-    HM.APP.speak('Step ' + (c.step + 1) + '. ' + HM.K.speakText(r, c.step, sc.f, sc.sys));
+    var sc = U.scaleOf(r), parts = C.parts(r, c.step);
+    if (parts.length > 1) HM.APP.speak((c.sub ? '' : 'Step ' + (c.step + 1) + '. ') + HM.K.sayText(parts[Math.min(c.sub || 0, parts.length - 1)]));
+    else HM.APP.speak('Step ' + (c.step + 1) + '. ' + HM.K.speakText(r, c.step, sc.f, sc.sys));
+  };
+  // A step as single actions, when beginner help is on: the step's HTML cut at its sentences.
+  C.stepHTML = function (r, n) {
+    var sc = U.scaleOf(r), h = P.stepHTML(r.steps[n].text, r.ings, sc.f, sc.sys, { id: r.id + '-' + n, label: C.shortName(r.title) + ', step ' + (n + 1) });
+    return db().set.techs !== false ? HM.K.techWrap(h) : h;
+  };
+  C.parts = function (r, n) {
+    var h = C.stepHTML(r, n);
+    return HM.L.on() ? HM.L.split(h) : [h];
   };
   C.close = function () {
     var c = V().cook;
@@ -126,7 +136,12 @@
     var c = C.state(), r = c && S.get(c.id);
     if (!r) return;
     if (c.done) { if (d < 0) { c.done = false; } HM.APP.render(); return; }
+    var np = C.parts(r, c.step).length;
+    c.sub = c.sub || 0;
+    if (d > 0 && c.sub < np - 1) { c.sub++; HM.APP.buzz('tick'); C.say(); return HM.APP.render(); }
+    if (d < 0 && c.sub > 0) { c.sub--; HM.APP.buzz('tick'); C.say(); return HM.APP.render(); }
     var n = c.step + d;
+    if (n >= 0 && n < r.steps.length) c.sub = d < 0 ? C.parts(r, n).length - 1 : 0;
     if (n >= r.steps.length) { c.done = true; V().lastCook = null; HM.APP.buzz('confirm'); }
     else if (n >= 0) { c.step = n; V().lastCook = { id: r.id, step: n }; HM.APP.buzz('tick'); }
     else { HM.APP.buzz('reject'); return; }
@@ -156,31 +171,40 @@
       }).join('');
       body = '<div class="ck-step" data-swipe="ck">' + (s.sec ? '<div class="ck-sec">' + esc(s.sec) + '</div>' : '') +
         (chips ? '<div class="ck-chips">' + chips + '</div>' : '') +
-        '<p class="ck-text">' + (function () { var h = P.stepHTML(s.text, r.ings, sc.f, sc.sys, { id: r.id + '-' + c.step, label: C.shortName(r.title) + ', step ' + (c.step + 1) }); return db().set.techs !== false ? HM.K.techWrap(h) : h; })() + '</p>' +
+        C.textHTML(r, c) +
         (HM.K.doneFor(r, s.text) ? U.doneChip(HM.K.doneFor(r, s.text)) : '') +
+        (HM.L.on() ? U.stepTip(P.stripTags(C.parts(r, c.step)[Math.min(c.sub || 0, C.parts(r, c.step).length - 1)]), true) + U.waitHTML(HM.L.whileWait(r, c.step, sc.f, sc.sys)) : '') +
         (r.notes[s.id] ? '<p class="mynote dark">' + ic('note') + esc(r.notes[s.id]) + '</p>' : '') + '</div>';
     }
-    var s2 = db().set, tools = c.done ? '' : '<div class="ck-tools"><button class="ckt" data-act="ckdrawer">' + ic('list') + 'Ingredients</button>' +
+    var s2 = db().set, tools = c.done ? '' : '<div class="ck-tools"><button class="ckt" data-act="ckdrawer">' + ic('list') + 'Ingredients</button>' + (HM.L.on() ? '<button class="ckt" data-act="fixes">' + ic('info') + 'Help</button>' : '') +
       '<button class="ckt' + (s2.wave ? ' on' : '') + '" data-act="ckwave">' + ic('wave') + 'Wave</button><button class="ckt' + (s2.voice ? ' on' : '') + '" data-act="ckvoice">' + ic('mic') + 'Voice</button>' +
       '<button class="ckt' + (s2.speak ? ' on' : '') + '" data-act="ckspeak">' + ic('speak') + 'Read</button>' +
       '<button class="ckt" data-act="timers">' + ic('timer') + 'Timers</button></div>';
-    var foot = '<footer class="ck-foot"><button class="btn dark big" data-act="ckgo" data-d="-1"' + (c.step === 0 && !c.done ? ' disabled' : '') + '>' + (c.done ? 'Back' : 'Previous') + '</button>' +
-      (c.done ? '<button class="btn primary big" data-act="ckfinish">Save to journal</button>' : '<button class="btn primary big" data-act="ckgo" data-d="1">' + (c.step === n - 1 ? 'Finish' : 'Next Step') + '</button>') + '</footer>';
+    var foot = '<footer class="ck-foot"><button class="btn dark big" data-act="ckgo" data-d="-1"' + (c.step === 0 && !c.sub && !c.done ? ' disabled' : '') + '>' + (c.done ? 'Back' : 'Previous') + '</button>' +
+      (c.done ? '<button class="btn primary big" data-act="ckfinish">Save to journal</button>' : '<button class="btn primary big" data-act="ckgo" data-d="1">' + (c.step === n - 1 && (c.sub || 0) >= C.parts(r, c.step).length - 1 ? 'Finish' : (c.sub || 0) < C.parts(r, c.step).length - 1 ? 'Next' : 'Next Step') + '</button>') + '</footer>';
     var drawer = c.drawer ? '<div class="scrim" data-act="ckdrawer"></div><div class="ck-drawer"><div class="sh-h"><h2>Ingredients</h2><span class="mono faint">' + U.multText(sc.f) + ' · ' + (sc.sys === 'metric' ? 'Metric' : 'US') + '</span></div><div class="sh-b">' +
       r.ings.map(function (i) { return i.group != null ? '<div class="grp">' + esc(i.group) + '</div>' : U.ingRow(r, i, sc, V().checks[r.id] || {}); }).join('') + '</div></div>' : '';
     var heard = V().heard ? '<div class="heard">' + ic('mic') + esc(V().heard) + '</div>' : '';
     return '<div class="cook cast' + (c.dim ? ' dimmed' : '') + '">' + top + '<div class="ck-mid">' + body + '</div>' + prog + tools + foot + drawer + heard + (c.dim ? '<div class="dimmer" data-act="undim"></div>' : '') + '</div>';
+  };
+  // The step's words: whole, or as single actions with the one you're on lit up.
+  C.textHTML = function (r, c) {
+    var parts = C.parts(r, c.step);
+    if (parts.length < 2) return '<p class="ck-text">' + parts[0] + '</p>';
+    var sub = Math.min(c.sub || 0, parts.length - 1);
+    return '<ol class="ck-parts">' + parts.map(function (p, k) { return '<li class="' + (k < sub ? 'past' : k === sub ? 'now' : 'next') + '"><span class="ck-text">' + p + '</span></li>'; }).join('') + '</ol>';
   };
   // Saving the end card into the cook journal.
   C.finish = function () {
     var c = C.state(), r = c && S.get(c.id);
     if (!r) return;
     var note = document.querySelector('[data-f="cknote"]');
+    var lesson = !r.cooked && HM.D.lessons.filter(function (l) { return l.key === r.sample; })[0];
     S.cooked(r, { rating: c.rating, text: note ? note.value : c.note, photo: c.photo || '', serves: U.scaleOf(r).serves });
     if (c.left) HM.K.leftAdd({ rid: r.id, serves: c.left });
     V().checks[r.id] = {};
     C.close();
-    HM.APP.toast('Saved to your cook journal', 'check');
+    HM.APP.toast(lesson ? 'Lesson ' + lesson.n + ' done: ' + lesson.title + '!' : 'Saved to your cook journal', 'check', lesson ? 4000 : undefined);
   };
 
   // ---------- hands-free ----------

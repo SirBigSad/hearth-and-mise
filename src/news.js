@@ -3,19 +3,18 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'kitchen1',
-    title: 'Kitchen tools',
+    id: 'learn1',
+    title: 'Learn to cook, and Kroger prices',
     items: [
-      'Get ready: before you cook, a checklist of what to heat, get out, chop and measure.',
-      'Meal timeline: pick two or three dishes and a time to eat, and see when to start each step. It can set reminders.',
-      'Cooking words like sear and deglaze are underlined in steps; tap one for a short guide. Swaps show when you hold an ingredient.',
-      'Kitchen tools: a different pan size, °F and °C, gas marks, air fryer and fan ovens, and done temperatures. Steps that cook meat show the number.',
-      'Leftovers: say how much is left when you finish, and see how long it keeps. "Use it up" finds recipes for pantry food going off.',
-      'Prices: type what you pay once and see about what a serving costs, and the week\'s plan. More than one shop, each with its own aisle order.',
-      'Your numbers: cooks, streaks and favourites. "Haven\'t had in a while" on the plan. Tap a tag to see more like it, and "More like this" on every recipe.',
-      'Family recipe cards with who it came from, its story and a photo of the card. Find duplicates and merge them.',
-      'An estimate of nutrition per serving, baker\'s percentages for doughs, big timers for across the kitchen, and steps read aloud.',
-      'Import from a link now opens sites that turn apps away in a hidden browser.'
+      'Beginner help is on for everyone (turn it off in Settings): plain tips under steps, and Cook Mode shows one small bit of a step at a time.',
+      'Learn to cook: 10 short lessons, each with an easy recipe to make. A lesson is done when you cook its recipe.',
+      'Every recipe says Easy, Medium or Harder, and why. "Easy first" on the Library puts the simple ones on top.',
+      'A "Before you start" card on each recipe: the tools, the skills, and what to do first.',
+      'Guides: knife cuts with drawings, measuring, heat, food safety, a starter kitchen checklist, and what common ingredients are (tap the ? next to an ingredient).',
+      'Help in Cook Mode for when something goes wrong: too salty, burnt, runny, stuck and more.',
+      '"While you wait" hints in Cook Mode tell you what to do during a long step.',
+      '10 easy recipes were added to your library: eggs, pasta, rice, a grilled cheese and more.',
+      'Kroger prices: add your free Kroger codes in Settings, pick your store, and fill in prices for a recipe or your whole price list. Not tried against Kroger yet.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

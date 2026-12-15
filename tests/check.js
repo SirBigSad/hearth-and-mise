@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'parse', 'store', 'kitchen', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -80,7 +80,7 @@ ok(m && m.title === 'Plain Rice' && m.ings.length === 2, 'microdata recipe', m);
 
 // ---------- the kitchen: samples, search, versions ----------
 HM.db = S.fresh();
-ok(HM.db.recipes.length === 8, 'eight samples', HM.db.recipes.length);
+ok(HM.db.recipes.length === 8 + HM.D.easy.length, 'eight samples and the lesson recipes', HM.db.recipes.length);
 var chick = HM.db.recipes.filter(function (x) { return x.sample === 'chicken' || /Lemon Chicken/.test(x.title); })[0];
 ok(!!chick, 'lemon chicken is there');
 var found = S.search('with eggs, pecorino, guanciale');
@@ -222,8 +222,93 @@ ok(fam.family && fam.family.from === 'Nana', 'family card kept');
 var up = S.upgrade(JSON.parse(JSON.stringify({ recipes: [], set: { aisles: ['Bakery', 'Produce'] } })));
 ok(up.left && up.prices && up.set.stores.length === 1 && up.set.stores[0].aisles[0] === 'Bakery', 'old save gets leftovers, prices and a shop', up && up.set);
 
+// ---------- help for new cooks ----------
+var LL = HM.L, KR = HM.KR;
+HM.db = S.fresh();
+ok(HM.db.set.beginner === true && LL.on(), 'beginner help on at first');
+ok(LL.lessons().length === 10 && LL.lessons().every(function (x) { return x.r; }), 'every lesson has its recipe');
+ok(HM.D.easy.every(function (x) { var r = LL.recipeFor(x.key); return r && LL.level(r).n === 1; }), 'lesson recipes are easy', HM.D.easy.map(function (x) { return LL.level(LL.recipeFor(x.key)).word; }));
+var boule = HM.db.recipes.filter(function (r) { return r.sample === 'boule'; })[0];
+ok(LL.level(boule).n >= 2, 'yeast bread is not easy', LL.level(boule));
+var eggs = LL.recipeFor('easy-eggs'), bf = LL.before(eggs);
+ok(bf.first >= bf.listed && bf.tools.length && bf.wash >= 10, 'before you start', bf);
+ok(LL.tipFor('Bring a large pot of water to a boil.') && /bubbles/.test(LL.tipFor('Bring a large pot of water to a boil.').look), 'a tip for boiling');
+ok(LL.tipFor('Serve.') === null, 'no tip for serving');
+var parts = LL.split('Heat the oven to 425°F (220°C). Pat the chicken dry. Season all over with salt.');
+eq(parts.length, 3, 'a step cut into actions');
+var hp = LL.split('Boil for <button class="tmr" data-x="1">9 minutes. Really</button>. Then drain it in the sink.');
+ok(hp.length === 2 && /<\/button>\.$/.test(hp[0]), 'never cut inside a button', hp);
+eq(LL.split('Stir. Then go.').length, 1, 'tiny bits stay together');
+var pasta = LL.recipeFor('easy-pasta'), w = LL.whileWait(pasta, 0, 1, 'us');
+ok(w && w.boil && w.mins >= 10 && w.tasks.length >= 1, 'while the water heats', w);
+eq(LL.whileWait(pasta, 4, 1, 'us'), null, 'no waiting on a quick step');
+var tacos = LL.recipeFor('easy-tacos'), wt = LL.whileWait(tacos, 1, 1, 'us');
+ok(wt && wt.tasks.some(function (t) { return /onion/.test(t); }), 'prep the onion while the beef browns', wt);
+ok(LL.ingFind('2 shallots, minced') && LL.ingFind('shallots').n === 'Shallot', 'ingredient guide finds shallots');
+ok(LL.ingFind('1 cup heavy cream').n === 'Heavy cream' && LL.ingFind('a rock') === null, 'guide picks the longest match');
+S.remove(eggs);
+ok(!LL.recipeFor('easy-eggs') && LL.ensure('easy-eggs') && LL.recipeFor('easy-eggs'), 'a lesson puts its recipe back');
+S.cooked(LL.recipeFor('easy-eggs'), { rating: 5 });
+ok(LL.doneCount() === 1 && LL.next().l.n === 2, 'lesson done, next is pasta');
+var old2 = S.upgrade({ recipes: [{ id: 'r1', title: 'Old', ings: [], steps: [] }], set: {} });
+HM.db = old2;
+ok(LL.addEasy() === HM.D.easy.length && LL.addEasy() === 0 && old2.recipes.length === 1 + HM.D.easy.length, 'older kitchens get the lessons once');
+HM.db = S.fresh();
+ok(HM.D.easy.every(function (x) { return x.steps.every(function (s) { return s.length < 400; }); }), 'lesson steps are short');
+HM.D.easy.forEach(function (x) { var r = LL.recipeFor(x.key); r.steps.forEach(function (s) { var st = P.stepIngs(s.text, r.ings); }); });
+
+// ---------- Kroger, with pretend answers ----------
+eq(KR.amount('16 oz'), '16 oz', 'size oz'); eq(KR.amount('1 gal'), '1 gallon', 'size gallon'); eq(KR.amount('12 ct'), '12', 'size count');
+eq(KR.amount('64 fl oz'), '64 fl oz', 'size fl oz'); eq(KR.amount('1 dozen'), '12', 'size dozen'); eq(KR.amount('3 lb bag'), '3 lb', 'size lb');
+eq(KR.term('4 garlic cloves'), 'garlic', 'search term drops cloves');
+ok(KR.fit('chicken thighs', { name: 'Kroger Bone-In Chicken Thighs', regular: 5 }) > KR.fit('chicken thighs', { name: 'McCormick Chicken Seasoning', regular: 2 }), 'a real product beats seasoning');
+var sent = [], answers = {
+  token: { ok: true, code: 200, text: JSON.stringify({ access_token: 'T', expires_in: 1800 }) },
+  locations: { ok: true, code: 200, text: JSON.stringify({ data: [{ locationId: '01400943', chain: 'KROGER', name: 'Kroger Test', address: { addressLine1: '1 Main St', city: 'Cincinnati' } }] }) },
+  products: { ok: true, code: 200, text: JSON.stringify({ data: [
+    { productId: '1', description: 'McCormick Chili Seasoning Mix', brand: 'McCormick', items: [{ size: '1.25 oz', price: { regular: 1.29, promo: 0 } }] },
+    { productId: '2', description: 'Kroger 80% Lean Ground Beef', brand: 'Kroger', items: [{ size: '1 lb', price: { regular: 5.99, promo: 4.99 } }] },
+    { productId: '3', description: 'Ground Beef No Price', brand: 'X', items: [{ size: '1 lb', price: {} }] }] }) }
+};
+KR.send = function (o) {
+  sent.push(o);
+  var a = /token/.test(o.url) ? answers.token : /locations/.test(o.url) ? answers.locations : answers.products;
+  setTimeout(function () { KR.answer(a); }, 1);
+};
+HM.db.set.krId = 'id'; HM.db.set.krSecret = 'secret';
+var bk = S.backup({});
+ok(bk.indexOf('secret') < 0 && bk.indexOf('"krSecret"') < 0, 'Kroger codes left out of backups');
+var asyncDone = new Promise(function (resolve) {
+  KR.stores('45202', function (list) {
+    ok(list && list[0].id === '01400943' && /Main St/.test(list[0].addr), 'stores near a zip', list);
+    ok(sent[0].method === 'POST' && /Basic /.test(sent[0].headers.Authorization) && /client_credentials/.test(sent[0].body), 'signs in with the codes', sent[0]);
+    HM.db.set.krLoc = list[0].id; HM.db.set.krLocName = list[0].name;
+    var tc = LL.recipeFor('easy-tacos');
+    var need = KR.needs(tc, false);
+    ok(need.indexOf('ground beef') >= 0 && need.indexOf('kosher salt') < 0, 'staples are not looked up', need);
+    KR.lookup(['ground beef'], null, function (run) {
+      var x = run.items[0];
+      ok(x.list.length === 2 && x.list[0].name === 'Kroger 80% Lean Ground Beef' && x.pick === 0, 'best match picked, no-price dropped', x.list);
+      ok(/filter.locationId=01400943/.test(sent[sent.length - 1].url) && sent.filter(function (s) { return /token/.test(s.url); }).length === 1, 'one sign-in, searches at the store');
+      KR.save(run);
+      var pe = K.priceOf('ground beef');
+      ok(pe && pe.p === 5.99 && pe.from === 'Kroger', 'regular price saved', pe);
+      HM.db.set.krSale = true; KR.save(run);
+      ok(K.priceOf('ground beef').p === 4.99, 'sale price when asked');
+      ok(Math.abs(K.cost(tc, 1).total - 4.99) < 0.01, 'tacos cost from Kroger', K.cost(tc, 1));
+      answers.token = { ok: false, code: 401, text: '{}' }; KR.forget();
+      KR.lookup(['onion', 'cheese'], null, function (run2) {
+        ok(run2.why === 'badcodes' && run2.n === 1, 'bad codes stop the run', run2.why);
+        resolve();
+      });
+    });
+  });
+});
+
 // ---------- what's new ----------
 ok(HM.NEWS && HM.NEWS.id && HM.NEWS.items.length, 'what\'s new card');
 
-console.log(passes + ' passed, ' + fails + ' failed');
-process.exit(fails ? 1 : 0);
+asyncDone.then(function () {
+  console.log(passes + ' passed, ' + fails + ' failed');
+  process.exit(fails ? 1 : 0);
+});

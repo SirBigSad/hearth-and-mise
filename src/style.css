@@ -697,3 +697,105 @@ html.dark .days.cold { background: #182532; color: #8EB6DC; }
 .rtools { padding-top: 2px; }
 .thumb .blank { display: grid; place-items: center; width: 100%; height: 100%; color: var(--ink-3); }
 html.calm .btile.rang { animation: none; }
+
+/* ---------- new cooks ---------- */
+.lvl { display: inline-flex; align-items: center; gap: 2px; font: 700 12.5px var(--sans); color: var(--ink-2); margin-left: 4px; }
+.lvl i { width: 5px; height: 12px; border-radius: 2px; background: var(--line-2); }
+.lvl i:nth-child(2) { height: 15px; } .lvl i:nth-child(3) { height: 18px; margin-right: 5px; }
+.lvl.l1 i:nth-child(1) { background: var(--sage); }
+.lvl.l2 i:nth-child(-n+2) { background: var(--amber); }
+.lvl.l3 i { background: var(--accent); }
+.lvl.l1 { color: var(--sage); } .lvl.l2 { color: var(--amber); } .lvl.l3 { color: var(--accent); }
+.before .nuthead > .i:first-child { color: var(--accent); }
+.bf { padding: 0 14px 6px; border-top: 1px solid var(--line); }
+.bfl { margin-top: 12px; }
+.bfl > small { display: block; font: 700 11.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 3px; }
+.bfl p { font-size: 15px; }
+.sheet .bfl p { font-size: 15.5px; }
+ul.tick { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+ul.tick li { position: relative; padding-left: 22px; }
+ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width: 9px; height: 5px; border-left: 2px solid var(--sage); border-bottom: 2px solid var(--sage); transform: rotate(-45deg); }
+.stip { display: flex; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: var(--r-s); background: var(--bg-2); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
+.stip .i { width: 16px; height: 16px; color: var(--amber); flex: none; margin-top: 2px; }
+.stip span { display: flex; flex-direction: column; gap: 3px; }
+.stip small { font-size: 13px; color: var(--ink-3); }
+.stip.dark { background: rgba(255, 255, 255, .05); font-size: 15px; margin-top: 16px; color: var(--ink); }
+.stip.dark small { font-size: 14px; color: var(--ink-2); }
+.wait { display: flex; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: var(--r-s); background: var(--sage-soft); color: var(--ink); font-size: 14.5px; line-height: 1.45; }
+.wait .i { color: var(--sage); width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.wait b { display: block; color: var(--sage); }
+.iinfo { position: relative; z-index: 1; flex: none; width: 26px; height: 26px; margin: 1px -4px 0 0; border-radius: 50%; border: 1px solid var(--line-2); color: var(--ink-2); font: 700 13px var(--sans); text-align: center; display: grid; place-items: center; background: var(--card); }
+.ck-drawer .iinfo { display: none; }
+.ck-help { margin-left: auto; }
+.ck-help + .ck-pills { margin-left: 0; }
+.ck-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.ck-parts li { transition: opacity .25s; }
+.ck-parts li.past { opacity: .32; }
+.ck-parts li.past .ck-text { font-size: clamp(18px, 5vw, 22px); }
+.ck-parts li.next { opacity: .45; }
+.ck-parts li.next .ck-text { font-size: clamp(18px, 5vw, 22px); }
+.ck-parts li.now { position: relative; padding-left: 14px; }
+.ck-parts li.now::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: var(--accent); }
+
+/* learn to cook */
+.learncard { position: relative; padding: 0; }
+.lc-b { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; }
+.lc-b > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lc-b small { color: var(--ink-2); font-size: 12.5px; }
+.lc-b small:first-child { color: var(--accent); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11.5px; }
+.lc-b b { font: 600 17px/1.3 var(--serif); }
+.lc-ring { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--sage) calc(var(--p) * 1%), var(--line) 0); }
+.lc-ring b { width: 44px; height: 44px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font: 700 13px var(--mono); }
+.learncard .lc-x { position: absolute; top: 4px; right: 4px; }
+.learncard:has(.lc-x) .lc-b { padding-right: 40px; }
+.lprog { height: 8px; margin: 10px 18px 0; border-radius: 4px; background: var(--line); overflow: hidden; }
+.lprog i { display: block; height: 100%; background: var(--sage); border-radius: 4px; transition: width .4s; }
+.lrow.lesson .ln, .lhead .ln { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-weight: 700; color: var(--ink-2); }
+.lrow.lesson.done .ln, .lhead .ln:has(.i) { background: var(--sage); color: #fff; }
+.lrow.lesson .ln .i, .lhead .ln .i { width: 20px; height: 20px; stroke-width: 2.4; }
+.lrow.lesson .lr-b small { line-height: 1.35; }
+.lrow.mx { width: calc(100% - 36px); margin: 0 18px; }
+.lhead { display: flex; gap: 14px; padding: 16px 18px 4px; align-items: flex-start; }
+.lhead .ln.big { width: 52px; height: 52px; font-size: 20px; background: var(--accent-soft); color: var(--accent-2); }
+.lhead h2 { font: 600 26px/1.15 var(--serif); }
+.lhead p { color: var(--ink-2); margin-top: 6px; font-size: 15.5px; }
+
+/* guides */
+.guide { padding: 14px; }
+.guide h3 { font: 600 18px/1.25 var(--serif); margin-bottom: 6px; }
+.guide p { font-size: 15px; color: var(--ink); }
+.guide p + p { margin-top: 8px; }
+.guide .howto { font-size: 15px; margin-top: 8px; }
+.g-top { display: flex; gap: 12px; align-items: center; }
+.g-top p { color: var(--ink-2); font-size: 14px; }
+.g-top .tpic.sm { width: 74px; height: 56px; stroke-width: 2.6; }
+.heatrow { align-items: flex-start; }
+.flames { display: flex; gap: 2px; align-items: flex-end; padding-top: 4px; width: 46px; flex: none !important; }
+.flames i { width: 7px; height: 8px; border-radius: 4px 4px 2px 2px; background: var(--line-2); }
+.flames i:nth-child(2) { height: 11px; } .flames i:nth-child(3) { height: 14px; } .flames i:nth-child(4) { height: 17px; } .flames i:nth-child(5) { height: 20px; }
+.flames i.on { background: var(--accent); }
+.kwhy { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.fixes { overflow: hidden; }
+.sheet .fixes { margin: 8px 0; }
+.fix + .fix { border-top: 1px solid var(--line); }
+.fixq { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px; font-weight: 600; font-size: 15.5px; }
+.fixq span { flex: 1; }
+.fix.open .fixq { color: var(--accent-2); }
+.fixa { margin: 0; padding: 0 16px 14px 34px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+
+/* Kroger */
+.steps-in { font-size: 14.5px; margin: 10px 0 4px; }
+.krc { overflow: hidden; }
+.krc .hint { margin: 12px 14px; }
+.krp { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; }
+.krp + .krp { border-top: 1px solid var(--line); }
+.krn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.krn b { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.krn small { font-size: 12.5px; color: var(--ink-2); }
+.krpr { display: flex; flex-direction: column; align-items: flex-end; font-size: 15px; }
+.krpr s { font-size: 12px; color: var(--ink-3); }
+.krpr .sale { color: var(--sage); }
+.krp.on { background: var(--accent-soft); }
+.krp.on .box { background: var(--sage); border-color: var(--sage); color: #fff; }
+.from { display: block; font: 600 11px var(--sans); color: var(--sage); text-align: right; }
+.ck-pos { white-space: nowrap; }

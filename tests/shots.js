@@ -25,6 +25,7 @@ var n = 0, errs = [], p = null;
   await p.waitForSelector('.rcard');
   await shot('library');
   await tap('[data-act="newsok"]');
+  await p.evaluate(function () { HM.db.set.beginner = false; HM.APP.render(); });
   await shot('library-clean');
   await tap('[data-act="filters"]'); await shot('filter-sheet');
   await tap('[data-act="filt"][data-k="diet"][data-v="Vegetarian"]'); await tap('.sh-f .btn'); await shot('library-filtered');
@@ -96,6 +97,47 @@ var n = 0, errs = [], p = null;
   await tap('[data-act="tab"][data-v="cook"]');
   await tap('.ktile[data-act="bigt"]'); await tap('[data-act="tquick"][data-v="5"]'); await tap('[data-act="tquick"][data-v="10"]'); await shot('big-timers'); await tap('[data-act="back"]');
   await shot('cook-tab-full');
+  await p.evaluate(function () { HM.db.set.beginner = true; HM.APP.render(); });
+  await shot('cook-tab-beginner');
+  // New cooks: Learn to cook, a lesson, beginner help on a recipe and in Cook Mode, the guides.
+  await tap('.learncard .lc-b'); await p.waitForTimeout(100); await shot('lesson-1');
+  await tap('[data-act="back"]'); await tap('[data-act="tab"][data-v="cook"]');
+  await tap('[data-act="tools"]'); await tap('.learncard .lc-b'); await tap('[data-act="back"]'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'learn' }); }); await shot('learn'); await scroll(700); await shot('learn-guides');
+  await tap('[data-act="lesson"][data-n="2"]'); await shot('lesson-2');
+  await tap('[data-act="lessongo"]'); await shot('beginner-recipe');
+  await tap('[data-act="bopen"]'); await scroll(300); await shot('before-you-start');
+  await tap('.iinfo'); await shot('ingredient-sheet'); await shut();
+  await scroll(1400); await shot('step-tips');
+  await tap('[data-act="back"]');
+  await tap('[data-act="lessoncook"]'); await shot('cook-parts-1');
+  await tap('[data-act="ckgo"][data-d="1"]'); await shot('cook-parts-2');
+  await tap('[data-act="ckgo"][data-d="1"]'); await tap('[data-act="ckgo"][data-d="1"]'); await shot('cook-tip-wait');
+  await tap('[data-act="fixes"]'); await shot('fixes-sheet'); await tap('[data-act="fixo"][data-v="salty"]'); await shot('fixes-open'); await shut();
+  await tap('.ck-top [data-act="back"]'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'cuts' }); }); await shot('knife-cuts'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'measure' }); }); await shot('measuring'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'heat' }); }); await shot('heat'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'safety' }); }); await shot('food-safety'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'ingguide' }); }); await p.fill('[data-in="ingq"]', 'sh'); await p.waitForTimeout(150); await shot('ingredient-guide'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'kit' }); }); await tap('[data-act="kitchk"]'); await shot('starter-kitchen'); await tap('[data-act="back"]');
+  // Kroger, with pretend answers from Kroger.
+  await p.evaluate(function () {
+    var prod = function (id, d, size, r, pr) { return { productId: id, description: d, brand: 'Kroger', items: [{ size: size, price: { regular: r, promo: pr || 0 } }] }; };
+    HM.KR.send = function (o) {
+      var t = /token/.test(o.url) ? { access_token: 'T', expires_in: 1800 } : /locations/.test(o.url) ? { data: [{ locationId: '01400943', name: 'Kroger Oakley', chain: 'KROGER', address: { addressLine1: '3100 Madison Rd', city: 'Cincinnati' } }, { locationId: '01400376', name: 'Kroger Hyde Park', address: { addressLine1: '3760 Paxton Ave', city: 'Cincinnati' } }] }
+        : { data: [prod('1', 'Kroger ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]), '16 oz', 3.49, 2.99), prod('2', 'Simple Truth Organic ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]), '12 oz', 4.99), prod('3', 'Private Selection ' + decodeURIComponent(o.url.match(/term=([^&]*)/)[1]) + ' Blend', '1 lb', 5.49)] };
+      setTimeout(function () { HM.KR.answer({ ok: true, code: 200, text: JSON.stringify(t) }); }, 20);
+    };
+    HM.APP.go({ s: 'kroger' });
+  });
+  await shot('kroger-setup');
+  await p.fill('[data-in="krid"]', 'hearth-test-1234'); await p.fill('[data-in="krsecret"]', 'secret'); await p.fill('[data-in="krzip"]', '45209');
+  await tap('[data-act="krfind"]'); await p.waitForTimeout(300); await shot('kroger-stores');
+  await tap('[data-act="krstore"]'); await scroll(9999); await shot('kroger-ready');
+  await tap('[data-act="krall"]'); await p.waitForTimeout(1500); await shot('kroger-picks'); await scroll(600); await shot('kroger-picks-2');
+  await tap('[data-act="krsave"]'); await shot('kroger-saved');
+  await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); }); await tap('[data-act="tab"][data-v="cook"]');
   // The recipe's new parts.
   await tap('[data-act="tab"][data-v="lib"]'); await tap('.rcard');
   await scroll(300); await shot('recipe-tools');

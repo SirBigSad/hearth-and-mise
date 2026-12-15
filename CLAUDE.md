@@ -13,7 +13,7 @@ Small Town style (plain JavaScript in a WebView).
   ("Hearth & Mise build N"). They install from there. A branch builds too (Artifacts on the run) but posts nothing.
 - After a push, confirm the Actions run finished and say so. Say plainly what was and was not tested. Only opening the
   app and importing a link have been tried on their phone. Scanning, voice, wave, reading aloud, timer
-  notifications, timeline reminders, printing and sharing in are untested on a real phone.
+  notifications, timeline reminders, printing, sharing in and Kroger prices are untested on a real phone.
 - They like depth. When asked for ideas, give a list they can pick from, then build everything they pick.
 
 ## Layout
@@ -24,8 +24,8 @@ Plain JavaScript (ES5 style) in an Android WebView. No npm, no build step. Every
 (function (HM) { ... })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));
 ```
 
-Script order (`src/index.html`): data, data2, parse, store, kitchen, art, ui, ui2, cook, edit, news, app.
-`tests/check.js` loads data, data2, parse, store, kitchen, art and news in node.
+Script order (`src/index.html`): data, data2, data3, parse, store, kitchen, learn, kroger, art, ui, ui2, ui3, cook, edit, news, app.
+`tests/check.js` loads data, data2, data3, parse, store, kitchen, learn, kroger, art and news in node.
 
 | File | What it holds |
 | --- | --- |
@@ -34,9 +34,13 @@ Script order (`src/index.html`): data, data2, parse, store, kitchen, art, ui, ui
 | `src/store.js` | `HM.S`: the saved data `HM.db` and everything that changes it: recipes and versions (edit, revert, fork), notes, the cook journal, collections and smart rules, search, pantry, grocery list, meal plan, exports (backup, schema.org JSON, Markdown, Paprika, zip, gzip), opening files, `S.upgrade` for old saves |
 | `src/data2.js` | More of `HM.D` for the kitchen tools: cooking words (`techs`), swaps, pans, gas marks, done temperatures, sugar and frying stages, how long leftovers keep, grams per piece, a small food table for nutrition |
 | `src/kitchen.js` | `HM.K`, no screen code: grams, nutrition, baker's percentages, getting ready (`mise`), step times and the meal timeline, cooking words in steps (`techWrap`), swaps, pans and ovens, done temperatures, leftovers, use it up, prices and cost, shops, not made in a while, your numbers, more like this, duplicates and merging, text to read aloud |
+| `src/data3.js` | Teaching content in `HM.D`: the 10 easy recipes (`D.easy`), lessons, step tips, "Something went wrong" fixes, knife cuts, measuring, heat, food safety, the starter kit, the ingredient guide (`D.ingInfo`) |
+| `src/learn.js` | `HM.L`, beginner help: `L.on()` (`set.beginner`), how hard a recipe is (`L.level`), Before you start, step tips, splitting a step into small parts (`L.split`), While you wait, lessons and their progress, adding the easy recipes to older kitchens once (`L.addEasy`) |
+| `src/kroger.js` | `HM.KR`: Kroger prices through Kroger's free developer API. One request at a time (`KR.req`/`KR.answer`), sign-in token, stores near a zip, product search, matching a product to an ingredient (`fit`), turning its size into an amount, saving prices through `K.priceSet` |
 | `src/art.js` | `HM.Art`: line icons (`icon(name)`), the drawn covers for recipes without a photo, the logo |
 | `src/ui.js` | `HM.UI`: every screen and sheet as HTML strings: Library, recipe page, history, Grocery, Plan, Cook tab, Saved, collections, pantry, settings, aisles, How it works |
 | `src/ui2.js` | More of `HM.UI`: the screens and sheets for the kitchen tools (Get ready, Meal timeline, Kitchen tools, Pans and ovens, Done temperatures, Cooking words, Swaps, Big timers, Leftovers, Prices, Your numbers, Find duplicates) and the recipe page's new parts (family card, nutrition, cost line, tool chips, more like this) |
+| `src/ui3.js` | More of `HM.UI` for beginners and Kroger: Learn to cook, lessons, the guides, ingredient sheets, the starter kit, Something went wrong, level chips, Before you start, step tips, Kroger setup and the price picker |
 | `src/cook.js` | `HM.COOK`: kitchen timers, Cook Mode (steps, drawer, done card), wave and voice commands, dimming |
 | `src/edit.js` | `HM.EDIT`: the add sheet, the edit page with live ingredient preview, import from a link, scanning, the journal sheet, printing (index card, page, cookbook) |
 | `src/news.js` | `HM.NEWS`: "New in this build". Give it a new `id` and items in every release; in node it prints the release notes |
@@ -63,7 +67,11 @@ cb('listen','denied'), `fetch(url)` → cb('fetch', {ok, html, url, code, why}),
 `pickPhoto('camera'|'gallery', purpose)` → cb('photo', {ok,id,purpose}), `ocr(photoId)` → cb('ocr', {ok,text}),
 `photoGet(id)`, `photoPut(id, b64)`, `saveFile(name, mime, b64)` → cb('saved', 'saved'|'cancel'|'fail'),
 `openFile()` → cb('file', text), `share(text, subject)`, `print(title, html)`, `openUrl(url)`, `notifAllowed()`,
-`askNotif()`, `speak(text)` and `hush()` (the phone's text-to-speech, started on first use).
+`askNotif()`, `speak(text)` and `hush()` (the phone's text-to-speech, started on first use),
+`api(json {url, method, headers, body})` → cb('api', {ok, code, text} or {ok:false, why}). `api` only allows
+`https://api.kroger.com/`. The Kroger Client ID and Secret live in `set.krId`/`set.krSecret` and are left out of
+backups. Kroger has never been tried against the real service (the build machines cannot reach it); only fake
+answers in the tests.
 
 `fetch` first asks for the page directly. If the site refuses (401, 403, 429...) or the page has no recipe data, it
 loads the page in a hidden 1x1 WebView (`readInBrowser`) like a phone browser would and sends back its HTML once
@@ -82,7 +90,7 @@ build installs over the last one. Do not replace it.
 ```
 for f in src/*.js; do node --check "$f"; done
 node tests/check.js     # the logic: parsing, scaling, units, timers, grocery, import, versions, collections, exports, old saves
-node tests/shots.js     # Playwright: 78 screens at 390x844, fails on any page error; pictures in tests/shots/
+node tests/shots.js     # Playwright: about 100 screens at 390x844, fails on any page error; pictures in tests/shots/
 SHOTS_SIZE=360x640 SHOTS_PORT=8773 SHOTS_DIR=tests/shots-small node tests/shots.js
 ```
 

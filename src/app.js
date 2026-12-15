@@ -6,7 +6,7 @@
   A.build = '__BUILD__';
   var N = typeof window !== 'undefined' && window.Native ? window.Native : null;
   A.isNative = !!N;
-  var K = HM.K;
+  var K = HM.K, L = HM.L, KR = HM.KR;
   var V = HM.V = { tab: 'lib', stack: [], sheet: null, q: '', chip: 'All', filt: {}, sort: '', scale: {}, checks: {}, cook: null, lastCook: null, gq: '', week: null, toast: null, skipped: null };
   var LS = 'hearth.db', LSP = 'hearth.photo.';
 
@@ -142,6 +142,7 @@
       A.render();
     },
     fetch: function (d) { E.fetched(d); },
+    api: function (d) { KR.answer(d || { ok: false }); },
     grab: function (d) {
       if (!d || !d.ok) return;
       if (V.draft && V.draft.img === d.url) { V.draft.photo = d.id; A.render(); }
@@ -206,6 +207,7 @@
       if (t.s === 'edit') V.draft = null;
       if (t.s === 'history') { V.hopen = null; V.hcmp = null; }
       if (t.s === 'big') A.awake(false);
+      if (t.s === 'krrun' && V.krrun) { V.krrun.stopped = true; V.krrun = null; }
       A.render();
       return true;
     }
@@ -261,6 +263,17 @@
         case 'stats': return U.stats();
         case 'dupes': return U.dupes();
         case 'big': return U.bigTimers();
+        case 'learn': return U.learn();
+        case 'lesson': return U.lesson(t.n);
+        case 'cuts': return U.cutsP();
+        case 'measure': return U.measureP();
+        case 'heat': return U.heatP();
+        case 'ingguide': return U.ingGuide();
+        case 'safety': return U.safetyP();
+        case 'kit': return U.kitP();
+        case 'fixesp': return U.fixesP();
+        case 'kroger': return U.kroger();
+        case 'krrun': return U.krRun();
       }
     }
     switch (V.tab) {
@@ -291,6 +304,8 @@
       case 'seescan': inner = r ? E.seeScan(r) : ''; break;
       case 'confirm': inner = '<div class="sh-h"><h2>' + esc(s.title) + '</h2></div><div class="sh-b"><p>' + esc(s.text) + '</p></div><div class="sh-f"><button class="btn" data-act="closesheet">Cancel</button><button class="btn ' + (s.danger ? 'danger' : 'primary') + '" data-act="' + s.yes + '" data-id="' + esc(s.id || '') + '">' + esc(s.ok) + '</button></div>'; break;
       case 'tech': inner = U.techSheet(s.v); break;
+      case 'ingi': inner = U.ingSheet(s.v); break;
+      case 'fixes': inner = U.fixesSheet(); break;
       case 'tlpick': inner = U.tlPick(); break;
       case 'leftadd': inner = U.leftSheet(); break;
       case 'cost': inner = r ? U.costSheet(r) : ''; break;
@@ -358,6 +373,14 @@
     keep.recipes = keep.recipes.concat(added);
     S.changed();
     return added.length;
+  }
+
+  function krStart(names, rid) {
+    if (V.krrun && !V.krrun.done) V.krrun.stopped = true;
+    var run = KR.lookup(names, function () { if (A.top() && A.top().s === 'krrun') A.render(); }, function () { if (A.top() && A.top().s === 'krrun') A.render(); });
+    run.rid = rid;
+    V.krrun = run;
+    A.push({ s: 'krrun' });
   }
 
   // ---------- every tap ----------
@@ -495,6 +518,59 @@
     tpause: function (el) { var t = C.get(el.getAttribute('data-id')); if (t) C.pause(t); },
     tplus: function (el) { var t = C.get(el.getAttribute('data-id')); if (t) C.add(t, 60); A.buzz('tick'); },
     tstop: function (el) { var t = C.get(el.getAttribute('data-id')); if (t) C.stop(t); A.buzz('tick'); },
+    // ---------- new cooks ----------
+    learn: function () { A.push({ s: 'learn' }); },
+    lesson: function (el) { A.push({ s: 'lesson', n: +el.getAttribute('data-n') }); },
+    lessongo: function (el) { var l = D.lessons[+el.getAttribute('data-n') - 1], r = l && L.ensure(l.key); if (r) A.push({ s: 'recipe', id: r.id }); },
+    lessoncook: function (el) { var l = D.lessons[+el.getAttribute('data-n') - 1], r = l && L.ensure(l.key); if (!r) return; U.scaleOf(r); C.open(r, 0); A.buzz('heavy'); },
+    learnhide: function () { HM.db.set.learnHide = true; S.changed(); A.toast('Learn to cook is still on the Cook tab', 'book'); },
+    cuts: function () { A.push({ s: 'cuts' }); },
+    measure: function () { A.push({ s: 'measure' }); },
+    heat: function () { A.push({ s: 'heat' }); },
+    ingguide: function () { V.ingq = ''; A.push({ s: 'ingguide' }); },
+    safety: function () { V.sheet = null; A.push({ s: 'safety' }); },
+    kit: function () { A.push({ s: 'kit' }); },
+    kitchk: function (el) { var id = el.getAttribute('data-id'), k = HM.db.kit; if (k[id]) delete k[id]; else k[id] = 1; S.changed(); A.buzz('tick'); },
+    kitgroc: function () {
+      var n = 0;
+      D.kit.pantry.forEach(function (x) { if (!HM.db.kit['pantry:' + x[0]] && S.grocAdd(x[1])) n++; });
+      A.toast('Added ' + n + ' to the grocery list', 'cart');
+    },
+    fixes: function () { V.fixo = null; V.sheet = { k: 'fixes' }; A.buzz('lift'); },
+    fixesp: function () { V.fixo = null; A.push({ s: 'fixesp' }); },
+    fixo: function (el) { var v = el.getAttribute('data-v'); V.fixo = V.fixo === v ? null : v; A.buzz('tick'); },
+    ingi: function (el) { V.sheet = { k: 'ingi', v: el.getAttribute('data-v') }; A.buzz('lift'); },
+    bopen: function (el) { var id = el.getAttribute('data-id'), b = V.bopen || (V.bopen = {}); b[id] = !b[id]; },
+
+    // ---------- Kroger ----------
+    kroger: function () { V.sheet = null; V.kr = {}; A.push({ s: 'kroger' }); },
+    krforget: function () { var st = HM.db.set; st.krId = ''; st.krSecret = ''; st.krLoc = ''; st.krLocName = ''; KR.forget(); S.changed(); V.kr = {}; },
+    krfind: function () {
+      var zip = HM.db.set.krZip;
+      if (!/^\d{5}$/.test(zip || '')) { A.toast('Type a 5-digit zip code', 'info'); return true; }
+      V.kr = { busy: true };
+      KR.stores(zip, function (list, why) { V.kr = { stores: list || null, why: list ? '' : why }; A.render(); });
+    },
+    krstore: function (el) { var st = HM.db.set; st.krLoc = el.getAttribute('data-id'); st.krLocName = el.getAttribute('data-name'); S.changed(); A.buzz('confirm'); A.toast('Prices will come from ' + st.krLocName.split(',')[0], 'cart'); },
+    krrecipe: function (el) {
+      var r = recipeOf(el); if (!r) return;
+      if (!KR.hasStore()) return ACT.kroger();
+      V.sheet = null;
+      krStart(KR.needs(r, false).length ? KR.needs(r, false) : KR.needs(r, true), r.id);
+    },
+    krall: function () {
+      if (!KR.hasStore()) return ACT.kroger();
+      var names = K.priceList().filter(function (x) { return !K.priceOf(x.name) && !S.isStaple(x.key); }).slice(0, 30).map(function (x) { return x.name; });
+      krStart(names, '');
+    },
+    krsel: function (el) { var run = V.krrun, x = run && run.items[+el.getAttribute('data-i')], j = +el.getAttribute('data-p'); if (!x) return; x.pick = x.pick === j ? -1 : j; A.buzz('tick'); },
+    krsave: function () {
+      var run = V.krrun; if (!run || !run.done) return;
+      var n = KR.save(run);
+      V.krrun = null; V.stack.pop();
+      A.toast('Saved ' + n + ' price' + (n === 1 ? '' : 's') + ' from Kroger', 'cart');
+    },
+
     tquick: function (el) { var m = +el.getAttribute('data-v'); C.start(m * 60, m < 60 ? m + ' minute timer' : '1 hour timer', ''); A.buzz('confirm'); },
 
     // Cook Mode
@@ -727,7 +803,7 @@
     set: function (el) { var k = el.getAttribute('data-k'); HM.db.set[k] = !HM.db.set[k]; S.changed(); A.buzz('tick'); },
     aisle: function (el) { var a = HM.db.set.aisles, n = +el.getAttribute('data-n'), m = n + +el.getAttribute('data-d'); if (m < 0 || m >= a.length) return; var x = a[n]; a[n] = a[m]; a[m] = x; S.changed(); A.buzz('tick'); },
     aislereset: function () { HM.db.set.aisles = D.aisles.slice(); S.changed(); },
-    nosamples: function () { V.sheet = { k: 'confirm', title: 'Remove the sample recipes?', text: 'The eight recipes that came with the app go. Your own recipes stay. You can add them back here.', ok: 'Remove', yes: 'nosamples2', danger: true }; },
+    nosamples: function () { V.sheet = { k: 'confirm', title: 'Remove the sample recipes?', text: 'The ' + HM.db.recipes.filter(function (r) { return r.sample; }).length + ' recipes that came with the app go (lessons put theirs back when you start them). Your own recipes stay. You can add them back here.', ok: 'Remove', yes: 'nosamples2', danger: true }; },
     nosamples2: function () { HM.db.recipes.filter(function (r) { return r.sample; }).forEach(S.remove); V.sheet = null; A.toast('Sample recipes removed', 'trash'); },
     samples: function () { var n = addSamples(); A.toast('Added ' + n + ' sample recipes', 'check'); },
     exp_json: function () {
@@ -786,6 +862,10 @@
     tlat: function (el) { V.tl.at = el.value; A.render(); },
     tlq: function (el) { V.tlq = el.value; var ids = V.tl.ids, box = document.getElementById('tlpicks'); if (box) box.innerHTML = U.tlPickList((el.value ? S.search(el.value) : HM.db.recipes).filter(function (r) { return ids.indexOf(r.id) < 0; }).slice(0, 40)); },
     prq: function (el) { V.prq = el.value; A.render(); },
+    krid: function (el) { HM.db.set.krId = el.value.trim(); KR.forget(); S.changed(); var b = document.querySelector('[data-act="krfind"]'); if (b) b.disabled = !KR.ready(); },
+    krsecret: function (el) { HM.db.set.krSecret = el.value.trim(); KR.forget(); S.changed(); var b = document.querySelector('[data-act="krfind"]'); if (b) b.disabled = !KR.ready(); },
+    krzip: function (el) { HM.db.set.krZip = el.value.replace(/\D/g, '').slice(0, 5); S.changed(); },
+    ingq: function (el) { V.ingq = el.value; var box = document.getElementById('ingres'); if (box) box.innerHTML = U.ingList(el.value.toLowerCase()); },
     storename: function (el) { var st = K.store(); st.name = P.clean(el.value).slice(0, 30) || 'My shop'; S.changed(); },
     pexp: function (el) { var p = HM.db.pantry.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) { p.exp = el.value; if (el.value) p.have = true; S.changed(); A.render(); } }
   };
@@ -866,8 +946,17 @@
     if (!raf) raf = requestAnimationFrame(function () { raf = 0; A.render(); });
   }
 
+  // Kroger requests leave through the phone, or the browser's fetch when testing in a browser.
+  KR.send = function (o) {
+    if (N) return A.native('api', JSON.stringify(o));
+    if (typeof fetch !== 'function') return KR.answer({ ok: false, why: 'offline' });
+    fetch(o.url, { method: o.method, headers: o.headers, body: o.method === 'POST' ? o.body : undefined }).then(function (res) {
+      return res.text().then(function (t) { KR.answer({ ok: res.ok, code: res.status, text: t }); });
+    }).catch(function () { KR.answer({ ok: false, code: 0, why: 'offline' }); });
+  };
   A.start = function () {
     A.load();
+    if (L.addEasy()) A.save();
     A.wire();
     A.render();
     setInterval(C.tick, 500);

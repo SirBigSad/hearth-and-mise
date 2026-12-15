@@ -50,13 +50,17 @@
 
   // ---------- kitchen tools ----------
   U.tools = function () {
-    return U.bar('Kitchen tools') + '<div class="scroll" data-key="tools"><div class="card">' +
+    return U.bar('Kitchen tools') + '<div class="scroll" data-key="tools">' + U.learnCard(false) + '<div class="card">' +
+      srow('fixesp', 'info', 'Something went wrong', 'Too salty, burnt, sticking, too thin, and how to fix it.') +
       srow('pans', 'grid', 'Pans and ovens', 'A different pan size, °F and °C, gas marks, air fryer and fan ovens.') +
       srow('donep', 'therm', 'Done temperatures', 'Meat, fish, bread and sugar, in °F and °C.') +
       srow('techs', 'book', 'Cooking words', 'What sear, fold, deglaze and the rest mean, and how to do them.') +
       srow('swaps', 'swap', 'Swaps', 'What to use when you\'re out of something.') +
       srow('bigt', 'timer', 'Big timers', 'Every running timer, big enough to read across the kitchen.') +
-      srow('timeline', 'clock', 'Meal timeline', 'Cook two or three dishes and have them ready together.') + '</div><div class="pad"></div></div>';
+      srow('timeline', 'clock', 'Meal timeline', 'Cook two or three dishes and have them ready together.') + '</div>' +
+      U.lbl('Guides') + '<div class="card">' + srow('cuts', 'grid', 'Knife cuts', 'Chop, dice, mince, slice, and holding the knife safely.') + srow('measure', 'scale', 'Measuring', 'Teaspoon or tablespoon, cups, flour, a pinch.') +
+      srow('heat', 'flame', 'Heat', 'Low to high, and how to tell a pan is hot.') + srow('ingguide', 'leaf', 'Ingredients', 'What it is and where it is in the store.') +
+      srow('safety', 'therm', 'Food safety', 'Raw meat, cooked temperatures, leftovers.') + srow('kit', 'pot', 'Starter kitchen', 'The tools and pantry basics worth having.') + '</div><div class="pad"></div></div>';
   };
 
   // ---------- pans and ovens ----------
@@ -210,7 +214,8 @@
       '<div class="card">' + r.ings.filter(function (i) { return i.group == null && i.item && i.q != null; }).map(function (i) {
         var v = K.lineCost(i, sc.f), pe = K.priceOf(i.item);
         return '<button class="srow" data-act="price" data-v="' + esc(i.item) + '"><span><b>' + esc(P.lineText(i, sc.f, sc.sys)) + '</b><small>' + (pe ? esc(K.money(pe.p) + ' for ' + pe.text) : S.isStaple(P.key(i.item)) ? 'A staple: not counted' : 'No price yet: tap to add') + '</small></span><b class="mono">' + (v != null ? esc(K.money(v)) : '—') + '</b></button>';
-      }).join('') + '</div><p class="hint">Prices are yours, typed once and used in every recipe. Staples without a price are not counted.</p></div>';
+      }).join('') + '</div><p class="hint">Prices are yours, typed once and used in every recipe. Staples without a price are not counted.</p>' +
+      '<button class="btn wide" data-act="krrecipe" data-id="' + r.id + '">' + ic('cart') + (HM.KR.hasStore() ? 'Get prices from ' + esc(db().set.krLocName.split(',')[0]) : 'Get prices from Kroger') + '</button></div>';
   };
   U.priceSheet = function (name) {
     var pe = K.priceOf(name) || {};
@@ -223,9 +228,10 @@
     var list = K.priceList(), q = (V().prq || '').toLowerCase();
     if (q) list = list.filter(function (x) { return x.key.indexOf(q) >= 0; });
     var priced = list.filter(function (x) { return K.priceOf(x.name); }), rest = list.filter(function (x) { return !K.priceOf(x.name); });
-    var row = function (x) { var pe = K.priceOf(x.name); return '<button class="srow" data-act="price" data-v="' + esc(x.name) + '"><span><b>' + esc(x.key) + '</b><small>In ' + x.n + ' recipe' + (x.n > 1 ? 's' : '') + '</small></span>' + (pe ? '<b class="mono">' + esc(K.money(pe.p)) + ' / ' + esc(pe.text) + '</b>' : '<b class="faint">Add</b>') + '</button>'; };
+    var row = function (x) { var pe = K.priceOf(x.name); return '<button class="srow" data-act="price" data-v="' + esc(x.name) + '"><span><b>' + esc(x.key) + '</b><small>In ' + x.n + ' recipe' + (x.n > 1 ? 's' : '') + '</small></span>' + (pe ? '<b class="mono">' + esc(K.money(pe.p)) + ' / ' + esc(pe.text) + (pe.from ? '<small class="from">' + esc(pe.from) + (pe.sale ? ', sale' : '') + '</small>' : '') + '</b>' : '<b class="faint">Add</b>') + '</button>'; };
     return U.bar('Prices') + '<div class="scroll" data-key="prices"><p class="hint pad-x">Type what you pay once. Recipes then show about what a serving costs, and the meal plan shows the week. You can also add a price from any grocery item.</p>' +
       '<div class="card pad-card"><div class="srow"><span><b>Currency</b></span>' + U.seg([['$', '$'], ['€', '€'], ['£', '£']], K.cur(), 'cur') + '</div></div>' +
+      '<div class="pad-x"><button class="btn wide" data-act="' + (HM.KR.hasStore() ? 'krall' : 'kroger') + '">' + ic('cart') + (HM.KR.hasStore() ? 'Fill in prices from Kroger' : 'Get real prices from Kroger') + '</button></div>' +
       '<label class="search pad-x2">' + ic('search') + '<input data-in="prq" type="search" placeholder="Find an ingredient" value="' + esc(V().prq || '') + '" autocomplete="off"></label>' +
       (priced.length ? U.lbl('Priced') + '<div class="card">' + priced.map(row).join('') + '</div>' : '') +
       (rest.length ? U.lbl('Not priced yet') + '<div class="card">' + rest.slice(0, 80).map(row).join('') + '</div>' : '') + '<div class="pad"></div></div>';
