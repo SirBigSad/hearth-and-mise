@@ -272,6 +272,14 @@
     if (ing.q == null) ing = P.line('1 ' + name);
     var a = P.amount(ing, 1);
     var e = { p: p, text: amt, k: a ? (a.k === 'c' ? 'c:' + (a.u || '') : a.k) : 'c:', per: a ? a.v : 1, g: K.grams(ing, 1), at: S.day() };
+    // Price history: the one before goes on the list, unless it was the same price or set the same day.
+    var old = db().prices[key], hist = old && Array.isArray(old.hist) ? old.hist.slice() : [];
+    if (old && old.p) {
+      if (old.at === e.at) { /* a fix on the same day replaces it */ }
+      else if (!(old.p === e.p && old.text === e.text)) hist.push({ p: old.p, text: old.text, k: old.k, per: old.per, at: old.at, from: old.from || '', sale: !!old.sale });
+      else e.at = old.at;
+    }
+    if (hist.length) e.hist = hist.slice(-24);
     db().prices[key] = e;
     S.changed();
     return e;
@@ -282,6 +290,19 @@
     var best = null, bl = 0;
     Object.keys(pr).forEach(function (k) { if (k.length > bl && (' ' + key + ' ').indexOf(' ' + k + ' ') >= 0) { best = pr[k]; bl = k.length; } });
     return best;
+  };
+  // Has it gone up or down? Compares what one unit costs now with the last price kept for the same kind of amount.
+  // Returns { pct (+ is dearer), was, at } or null.
+  K.priceTrend = function (item) {
+    var pe = K.priceOf(item);
+    if (!pe || !pe.hist || !pe.hist.length || !pe.per) return null;
+    for (var k = pe.hist.length - 1; k >= 0; k--) {
+      var h = pe.hist[k];
+      if (h.k !== pe.k || !h.per || !h.p) continue;
+      var now = pe.p / pe.per, then = h.p / h.per, pct = Math.round((now - then) / then * 100);
+      return { pct: pct, was: h, at: h.at };
+    }
+    return null;
   };
   K.lineCost = function (ing, factor) {
     var pe = K.priceOf(ing.item);

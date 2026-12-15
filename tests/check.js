@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -305,10 +305,109 @@ var asyncDone = new Promise(function (resolve) {
   });
 });
 
+// ---------- deciding, spending and remembering (week.js) ----------
+var W = HM.W, seq = 0;
+W.rnd = function () { seq = (seq * 9301 + 49297) % 233280; return seq / 233280; };
+var asyncDone2 = asyncDone.then(function () {
+  HM.db = S.fresh();
+  var KK = HM.K;
+  // price history
+  KK.priceSet('butter', 3.99, '1 lb'); HM.db.prices.butter.at = '2026-01-05';
+  KK.priceSet('butter', 4.49, '1 lb');
+  var bt = HM.db.prices.butter;
+  ok(bt.hist && bt.hist.length === 1 && bt.hist[0].p === 3.99, 'the old price is kept', bt.hist);
+  var tr = KK.priceTrend('butter');
+  ok(tr && tr.pct === 13, 'price went up 13%', tr);
+  KK.priceSet('butter', 4.29, '1 lb');
+  ok(HM.db.prices.butter.hist.length === 1, 'a fix on the same day is not history');
+  KK.priceSet('butter', 2.29, '8 oz'); HM.db.prices.butter.at = '2026-02-01'; KK.priceSet('butter', 2.29, '8 oz');
+  ok(HM.db.prices.butter.hist.length === 1, 'the same price again adds nothing');
+  // the grocery list's total, in whole packages
+  HM.db.groc = [];
+  S.grocAdd('3 lemons'); S.grocAdd('2 tbsp butter'); S.grocAdd('saffron');
+  KK.priceSet('lemon', 0.5, '1');
+  var gt = W.grocTotal();
+  ok(gt.n === 2 && gt.of === 3 && Math.abs(gt.total - 3.79) < 0.01, 'grocery total: 3 lemons and a pack of butter', gt);
+  HM.db.groc[0].chk = true;
+  ok(Math.abs(W.grocTotal().left - 2.29) < 0.01, 'still to buy leaves out what is checked');
+  // which recipes are a meal
+  var mains = HM.db.recipes.filter(W.isMain);
+  ok(mains.length >= 8 && !mains.some(function (r) { return /Cookies|Boule|Banana/.test(r.title); }), 'cookies and bread are not dinner', mains.map(function (r) { return r.title; }));
+  // roulette
+  var pk = W.roulette({}, []);
+  ok(pk && W.isMain(S.get(pk.id)), 'roulette picks a dinner', pk);
+  var quick = true;
+  for (var q = 0; q < 20; q++) { var x = W.roulette({ quick: true }, []); if (!x || S.total(S.get(x.id)) > 30) quick = false; }
+  ok(quick, '30 minutes or less is kept');
+  HM.db.recipes.forEach(function (r) { r.lastCooked = S.now(); });
+  ok(W.roulette({}, []) === null, 'nothing comes up that was cooked in the last few days');
+  HM.db.recipes.forEach(function (r) { r.lastCooked = 0; });
+  // a week in one tap
+  var next = S.addDays(S.weekStart(), 7), fill = W.fillWeek(next, {}, {});
+  var ids = fill.picks.map(function (x) { return x.rid; });
+  ok(fill.picks.length === Math.min(7, mains.length) && ids.filter(function (id, n) { return ids.indexOf(id) === n; }).length === ids.length, 'seven different dinners', ids.length);
+  ok(fill.picks.every(function (x) { return W.isMain(S.get(x.rid)); }), 'all of them dinners');
+  var keep = {}; fill.picks.slice(1).forEach(function (x) { keep[x.day] = x.rid; });
+  var re = W.fillWeek(next, keep, { avoid: [fill.picks[0].rid] });
+  ok(re.picks[0].rid !== fill.picks[0].rid && re.picks.slice(1).every(function (x, n) { return x.rid === fill.picks[n + 1].rid; }), 'one day picked again, the rest kept');
+  var reIds = re.picks.map(function (x) { return x.rid; });
+  ok(reIds.every(function (id, n) { return reIds.indexOf(id) === n; }), 'and no dinner twice in the week', reIds);
+  W.fillSave(re);
+  ok(W.openDays(next).length === 0 && S.planDay(next)[0].slot === 'Dinner', 'the week is planned');
+  HM.db.set.budget = 50;
+  var sp = W.weekSpend(next);
+  ok(sp.meals === re.picks.length && sp.part, 'the week\'s spend counts the meals', sp);
+  // how it tasted
+  var tr2 = HM.db.recipes[0];
+  S.cooked(tr2, { rating: 3, taste: ['bland', 'dry'] });
+  var tn = W.tasteNote(tr2);
+  ok(tn && tn.words.join() === 'bland,dry' && tn.next.length === 2, 'last time it was bland and dry', tn);
+  S.cooked(tr2, { rating: 5, taste: ['right'] });
+  ok(W.tasteNote(tr2) === null, 'just right clears it');
+  // what done looks like
+  eq((W.lookFor('Cook the pasta until al dente, about 9 minutes.') || {}).id, 'pasta', 'pasta step');
+  eq((W.lookFor('Sear the steak 3 minutes a side.') || {}).id, 'steak', 'steak step');
+  ok(W.lookFor('Stir in the chopped herbs.') === null, 'a step with nothing to look for');
+  ok(HM.D.looks.every(function (l) { return l.items.every(function (i) { return i.pic && i.look; }); }), 'every look has a drawing and words');
+  // the diary and the year
+  var y = S.day().slice(0, 4);
+  S.cooked(HM.db.recipes[1], { rating: 4, at: S.dateOf(y + '-03-10').getTime() });
+  S.cooked(HM.db.recipes[1], { rating: 5, at: S.dateOf(y + '-03-17').getTime(), photo: 'p1' });
+  var yr = W.year(y);
+  ok(yr.cooks === 4 && yr.distinct === 2 && yr.most[0].r === HM.db.recipes[1] && yr.months[2] === 2 && yr.streak >= 2, 'the year adds up', { cooks: yr.cooks, distinct: yr.distinct, streak: yr.streak });
+  ok(yr.photos.length === 1 && yr.newOnes.length === 2 && yr.skills.length > 0, 'photos, new recipes and skills', yr.skills);
+  ok(/meals cooked/.test(W.yearText(yr)) && /Most cooked/.test(W.yearText(yr)), 'the year as words');
+  ok(W.diaryMonths(true).length === 1 && W.diary().length === 4, 'the diary, and its photos');
+  // Kroger: sales and cheaper ones
+  answers.token = { ok: true, code: 200, text: JSON.stringify({ access_token: 'T', expires_in: 1800 }) }; KR.forget();
+  HM.db.set.krId = 'id'; HM.db.set.krSecret = 'secret'; HM.db.set.krLoc = '01400943'; HM.db.set.krLocName = 'Kroger Test';
+  S.grocAdd('1 lb ground beef');
+  ok(KR.watchList(12).indexOf('ground beef') >= 0, 'what is on the list is watched');
+  answers.products = { ok: true, code: 200, text: JSON.stringify({ data: [
+    { productId: '2', description: 'Kroger 80% Lean Ground Beef', brand: 'Kroger', items: [{ size: '1 lb', price: { regular: 5.99, promo: 4.49 } }] },
+    { productId: '4', description: 'Kroger 73% Lean Ground Beef Value Family Pack Tray', brand: 'Kroger', items: [{ size: '3 lb', price: { regular: 13.49, promo: 0 } }] }] }) };
+  return new Promise(function (resolve) {
+    KR.checkSales(true, function (sales, why) {
+      ok(sales && sales.items.length > 0 && sales.items[0].off === 25 && sales.at === S.day(), 'a sale is found', sales && sales.items[0]);
+      var n = sent.length;
+      KR.checkSales(false, function () {
+        ok(sent.length === n, 'only once a day');
+        KR.cheaper(['ground beef'], null, function (run) {
+          var x = run.items[0];
+          ok(x.alt && x.alt.name === 'Kroger 73% Lean Ground Beef Value Family Pack Tray' && x.save > 10, 'the family pack is cheaper per pound', x.save);
+          if (x.alt) KR.use(x.name, x.alt);
+          ok(K.priceOf('ground beef').p === 13.49 && K.priceOf('ground beef').text === '3 lb', 'the cheaper price is kept');
+          resolve();
+        });
+      });
+    });
+  });
+});
+
 // ---------- what's new ----------
 ok(HM.NEWS && HM.NEWS.id && HM.NEWS.items.length, 'what\'s new card');
 
-asyncDone.then(function () {
+asyncDone2.then(function () {
   console.log(passes + ' passed, ' + fails + ' failed');
   process.exit(fails ? 1 : 0);
 });

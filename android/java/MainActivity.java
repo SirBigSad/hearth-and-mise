@@ -924,6 +924,26 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** A recipe card picture to the phone's share menu (Messages, WhatsApp, Photos...). */
+        @JavascriptInterface public void shareImage(String b64, String name) {
+            byte[] bytes;
+            try { bytes = Base64.decode(b64, Base64.DEFAULT); } catch (Throwable e) { return; }
+            File d = new File(getCacheDir(), "cam");
+            if (!d.exists()) d.mkdirs();
+            if (!write(new File(d, "card.png"), null, bytes)) return;
+            runOnUiThread(() -> {
+                try {
+                    Uri u = Uri.parse("content://" + getPackageName() + ".shots/card.png");
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("image/png");
+                    i.putExtra(Intent.EXTRA_STREAM, u);
+                    i.setClipData(android.content.ClipData.newRawUri("", u));
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(i, "Share the recipe card"));
+                } catch (Exception ignored) { }
+            });
+        }
+
         @JavascriptInterface public void print(String title, String html) { runOnUiThread(() -> printPage(title, html)); }
 
         @JavascriptInterface public void openUrl(String url) { if (url != null && url.matches("(?i)https?://.+")) runOnUiThread(() -> open(url)); }

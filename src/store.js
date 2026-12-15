@@ -16,10 +16,10 @@
   // ---------- the database ----------
   S.blank = function () {
     return {
-      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, made: S.now(),
+      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, sales: null, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
-        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false }
+        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, budget: 0, yearSeen: '' }
     };
   };
   // A new kitchen: the sample recipes, three smart collections and the usual pantry staples.
@@ -231,6 +231,7 @@
   };
   S.cooked = function (r, entry) {
     var e = { id: S.uid('j'), at: entry.at || S.now(), rating: entry.rating || 0, text: String(entry.text || '').trim(), photo: entry.photo || '', serves: entry.serves || r.serves, ver: r.vers.length };
+    if (entry.taste && entry.taste.length) e.taste = entry.taste.slice();
     r.journal.unshift(e);
     r.cooked = (r.cooked || 0) + 1;
     r.lastCooked = e.at;

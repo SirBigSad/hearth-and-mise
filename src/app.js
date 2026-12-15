@@ -6,7 +6,7 @@
   A.build = '__BUILD__';
   var N = typeof window !== 'undefined' && window.Native ? window.Native : null;
   A.isNative = !!N;
-  var K = HM.K, L = HM.L, KR = HM.KR;
+  var K = HM.K, L = HM.L, KR = HM.KR, W = HM.W;
   var V = HM.V = { tab: 'lib', stack: [], sheet: null, q: '', chip: 'All', filt: {}, sort: '', scale: {}, checks: {}, cook: null, lastCook: null, gq: '', week: null, toast: null, skipped: null };
   var LS = 'hearth.db', LSP = 'hearth.photo.';
 
@@ -109,6 +109,17 @@
     inp.onchange = function () { var f = inp.files && inp.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function () { CB.file(String(rd.result)); }; rd.readAsText(f); };
     inp.click();
   };
+  // A picture (a data: URL) to the phone's share menu, or a download in a browser.
+  A.shareImage = function (url, name) {
+    var b64 = String(url || '').replace(/^data:[^,]+,/, '');
+    if (!b64) return;
+    if (N) return A.native('shareImage', b64, name);
+    try {
+      var bytes = S.unb64(b64), file = typeof File === 'function' ? new File([bytes], name, { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function () { });
+    } catch (e) { }
+    A.saveFile(name, 'image/png', S.unb64(b64));
+  };
   A.share = function (text, subject) {
     if (N) return A.native('share', text, subject || 'Hearth & Mise');
     if (navigator.share) return navigator.share({ text: text, title: subject }).catch(function () { });
@@ -208,6 +219,7 @@
       if (t.s === 'history') { V.hopen = null; V.hcmp = null; }
       if (t.s === 'big') A.awake(false);
       if (t.s === 'krrun' && V.krrun) { V.krrun.stopped = true; V.krrun = null; }
+      if (t.s === 'krcheap' && V.krcheap) { V.krcheap.stopped = true; V.krcheap = null; }
       A.render();
       return true;
     }
@@ -274,6 +286,12 @@
         case 'fixesp': return U.fixesP();
         case 'kroger': return U.kroger();
         case 'krrun': return U.krRun();
+        case 'roulette': return U.roulette();
+        case 'looksp': return U.looksP();
+        case 'sales': return U.sales();
+        case 'krcheap': return U.krCheap();
+        case 'diary': return U.diary();
+        case 'year': return U.yearP(t.y);
       }
     }
     switch (V.tab) {
@@ -306,6 +324,10 @@
       case 'tech': inner = U.techSheet(s.v); break;
       case 'ingi': inner = U.ingSheet(s.v); break;
       case 'fixes': inner = U.fixesSheet(); break;
+      case 'looks': inner = U.looksSheet(s.v); break;
+      case 'fill': inner = U.fillSheet(); break;
+      case 'budget': inner = U.budgetSheet(); break;
+      case 'cardsh': inner = r ? U.cardSheet(r) : ''; break;
       case 'tlpick': inner = U.tlPick(); break;
       case 'leftadd': inner = U.leftSheet(); break;
       case 'cost': inner = r ? U.costSheet(r) : ''; break;
@@ -374,6 +396,31 @@
     S.changed();
     return added.length;
   }
+
+  function reduced() { try { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  // Dinner roulette: a pick, and a reel of other covers to spin past on the way.
+  function spin() {
+    var ro = V.roul || (V.roul = { o: {}, seen: [] });
+    var res = W.roulette(ro.o, ro.seen);
+    ro.none = !res;
+    if (!res) { ro.id = null; return; }
+    ro.id = res.id; ro.why = res.why; ro.seen.push(res.id);
+    if (ro.seen.length > 8) ro.seen.shift();
+    var others = HM.db.recipes.filter(function (r) { return W.isMain(r) && r.id !== res.id; });
+    ro.reel = [];
+    for (var k = 0; k < 7 && others.length; k++) ro.reel.push(others[Math.floor(W.rnd() * others.length)].id);
+    ro.anim = !reduced() && ro.reel.length > 1;
+    A.buzz('lift');
+    clearTimeout(ro.t);
+    if (ro.anim) ro.t = setTimeout(function () { if (V.roul) { V.roul.anim = false; A.buzz('confirm'); A.render(); } }, 1500);
+  }
+  function drawCard() {
+    var c = V.card, r = c && S.get(c.id);
+    if (!r) return;
+    var style = c.style;
+    U.drawCard(r, style, function (url) { if (V.card && V.card.id === r.id && V.card.style === style) { V.card.url = url; A.render(); } });
+  }
+  function fillStart() { return V.week || S.weekStart(); }
 
   function krStart(names, rid) {
     if (V.krrun && !V.krrun.done) V.krrun.stopped = true;
@@ -570,6 +617,83 @@
       V.krrun = null; V.stack.pop();
       A.toast('Saved ' + n + ' price' + (n === 1 ? '' : 's') + ' from Kroger', 'cart');
     },
+
+    // taste, and what done looks like
+    cktaste: function (el) {
+      var t = document.querySelector('[data-f="cknote"]'); if (t) V.cook.note = t.value;
+      var v = el.getAttribute('data-v'), list = V.cook.taste || (V.cook.taste = []), i = list.indexOf(v);
+      if (i >= 0) list.splice(i, 1); else if (v === 'right') V.cook.taste = ['right']; else { if (list.indexOf('right') >= 0) list.splice(list.indexOf('right'), 1); list.push(v); }
+      A.buzz('tick');
+    },
+    looks: function (el) { V.sheet = { k: 'looks', v: el.getAttribute('data-v') }; A.buzz('lift'); },
+    looksp: function () { V.lookOpen = null; A.push({ s: 'looksp' }); },
+    lookopen: function (el) { var v = el.getAttribute('data-v'); V.lookOpen = V.lookOpen === v ? null : v; A.buzz('tick'); },
+    // dinner roulette
+    roulette: function () { V.sheet = null; V.roul = { o: (V.roul && V.roul.o) || {}, seen: [] }; spin(); A.push({ s: 'roulette' }); },
+    spin: function () { spin(); },
+    roulo: function (el) { var k = el.getAttribute('data-v'), ro = V.roul; ro.o[k] = !ro.o[k]; ro.seen = []; spin(); },
+    rouplan: function () {
+      var r = V.roul && S.get(V.roul.id); if (!r) return;
+      S.planAdd(S.day(), 'Dinner', r.id, r.serves); A.buzz('confirm');
+      A.toast(r.title + ' is tonight\'s dinner', 'cal');
+    },
+    // the week in one tap, and the budget
+    planfill: function () { V.fill = W.fillWeek(fillStart(), {}, {}); V.sheet = { k: 'fill' }; A.buzz('lift'); },
+    fillall: function () { var cur = (V.fill && V.fill.picks || []).map(function (x) { return x.rid; }); V.fill = W.fillWeek(fillStart(), {}, { avoid: cur.length > 3 ? cur.slice(0, 2) : [] }); A.buzz('tick'); },
+    fillre: function (el) {
+      var day = el.getAttribute('data-v'), keep = {}, old = '';
+      (V.fill.picks || []).forEach(function (x) { if (x.day !== day) keep[x.day] = x.rid; else old = x.rid; });
+      var next = W.fillWeek(fillStart(), keep, { avoid: [old] });
+      if (!next.picks.some(function (x) { return x.day === day; })) { A.toast('Nothing else to pick for that day', 'info'); return; }
+      V.fill = next; A.buzz('tick');
+    },
+    fillok: function () {
+      var n = W.fillSave(V.fill); V.fill = null; V.sheet = null; A.buzz('confirm');
+      A.toast('Planned ' + n + ' dinner' + (n === 1 ? '' : 's'), 'cal');
+    },
+    budget: function () { V.sheet = { k: 'budget' }; },
+    budgetsave: function () { var b = +val('budget'); if (!(b > 0)) { A.toast('Type an amount', 'info'); return true; } HM.db.set.budget = Math.round(b * 100) / 100; S.changed(); V.sheet = null; A.toast('Budget set to ' + K.money(HM.db.set.budget) + ' a week', 'cart'); },
+    budgetoff: function () { HM.db.set.budget = 0; S.changed(); V.sheet = null; A.toast('Budget off', 'cart'); },
+    // Kroger: sales and cheaper picks
+    sales: function () { var s = HM.db.sales; if (s) { s.seen = s.at; S.changed(); } V.saleWhy = ''; A.push({ s: 'sales' }); },
+    salecheck: function () {
+      V.saleBusy = true; V.saleWhy = '';
+      KR.checkSales(true, function (s, why) { V.saleBusy = false; V.saleWhy = s ? '' : why; if (s) s.seen = s.at; A.render(); });
+    },
+    saleadd: function (el) { var it = S.grocAdd(el.getAttribute('data-v')); A.buzz('confirm'); A.toast(it ? 'Added ' + it.name + ' to your list' : 'Could not add that', 'cart'); return !it; },
+    saleprice: function (el) {
+      var s = HM.db.sales, x = s && s.items.filter(function (i) { return i.key === el.getAttribute('data-v'); })[0]; if (!x) return;
+      var e = K.priceSet(x.name, x.promo.toFixed(2), KR.amount(x.size) || '1');
+      if (e) { e.from = 'Kroger'; e.what = x.what; e.sale = true; S.changed(); }
+      A.toast('Sale price saved for ' + x.name, 'cart');
+    },
+    krcheap: function () {
+      if (!KR.hasStore()) return ACT.kroger();
+      var names = HM.db.groc.filter(function (g) { return !g.chk && !S.isStaple(g.key); }).slice(0, 15).map(function (g) { return g.name; });
+      if (!names.length) { A.toast('Nothing left to buy on the list', 'info'); return true; }
+      if (V.krcheap) V.krcheap.stopped = true;
+      V.krcheap = KR.cheaper(names, function () { if (A.top() && A.top().s === 'krcheap') A.render(); }, function () { if (A.top() && A.top().s === 'krcheap') A.render(); });
+      A.push({ s: 'krcheap' });
+    },
+    cheapuse: function (el) {
+      var run = V.krcheap, x = run && run.items.filter(function (i) { return i.key === el.getAttribute('data-v'); })[0]; if (!x || !x.alt) return;
+      KR.use(x.name, x.alt); x.used = true; A.buzz('confirm'); A.toast('Price saved: ' + K.money(KR.priceOf(x.alt)) + ' for ' + (KR.amount(x.alt.size) || '1'), 'cart');
+    },
+    // the diary and the year
+    diary: function () { A.push({ s: 'diary' }); },
+    dmode: function (el) { V.dmode = el.getAttribute('data-v'); A.buzz('seg'); },
+    year: function (el) {
+      var y = el.getAttribute('data-v') || S.day().slice(0, 4);
+      if (W.yearDue() === y) { HM.db.set.yearSeen = y; S.changed(); }
+      if (A.top() && A.top().s === 'year') A.replace({ s: 'year', y: y }); else A.push({ s: 'year', y: y });
+    },
+    yearhide: function (el) { HM.db.set.yearSeen = el.getAttribute('data-v'); S.changed(); },
+    yearshare: function (el) { A.share(W.yearText(W.year(el.getAttribute('data-v'))), 'My year in the kitchen'); return true; },
+    // recipe cards as pictures
+    cardr: function (el) { var r = recipeOf(el); if (!r) return; U.scaleOf(r); V.card = { id: r.id, style: (V.card && V.card.style) || 'linen', url: '' }; V.sheet = { k: 'cardsh', id: r.id }; drawCard(); },
+    cardstyle: function (el) { if (!V.card) return; V.card.style = el.getAttribute('data-v'); V.card.url = ''; A.buzz('seg'); drawCard(); },
+    cardshare: function () { var c = V.card, r = c && S.get(c.id); if (!r || !c.url) return true; A.shareImage(c.url, S.slug(r.title) + '.png'); return true; },
+    cardsave: function () { var c = V.card, r = c && S.get(c.id); if (!r || !c.url) return true; A.saveFile(S.slug(r.title) + '.png', 'image/png', S.unb64(c.url.replace(/^data:[^,]+,/, ''))); return true; },
 
     tquick: function (el) { var m = +el.getAttribute('data-v'); C.start(m * 60, m < 60 ? m + ' minute timer' : '1 hour timer', ''); A.buzz('confirm'); },
 
@@ -963,6 +1087,8 @@
     setInterval(C.idle, 10000);
     C.sync();
     A.takeShared();
+    // Sales at your Kroger, once a day, quietly. A card shows on the Library when something is on sale.
+    setTimeout(function () { if (KR.hasStore()) KR.checkSales(false, function (s) { if (s && s.items.length && s.seen !== s.at && !V.stack.length && !V.cook) A.render(); }); }, 4000);
   };
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', A.start); else A.start();

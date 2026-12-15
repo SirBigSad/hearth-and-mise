@@ -176,6 +176,109 @@
     S.changed();
     return n;
   };
+  // ---------- what one unit costs ----------
+  // A product's size as { k: 'w' grams | 'v' teaspoons | 'c:', v } so two products can be compared.
+  KR.unit = function (p) {
+    var amt = KR.amount(p.size) || '1', a = P.amount(P.line(amt + ' x'), 1);
+    if (!a || !a.v) return null;
+    return { k: a.k === 'c' ? 'c:' + (a.u || '') : a.k, v: a.v };
+  };
+  KR.unitPrice = function (p) { var u = KR.unit(p); return u ? { k: u.k, each: KR.priceOf(p) / u.v } : null; };
+  // How a unit price reads: per oz, per fl oz, or each.
+  KR.unitText = function (p) {
+    var u = KR.unit(p), pr = KR.priceOf(p);
+    if (!u) return '';
+    if (u.k === 'w') return K.money(pr / (u.v / 28.349523)) + ' / oz';
+    if (u.k === 'v') return K.money(pr / (u.v / 6)) + ' / fl oz';
+    return u.v > 1 ? K.money(pr / u.v) + ' each' : '';
+  };
+
+  // ---------- sales on what you cook ----------
+  // The foods worth watching: on your list, in this week's plan, and in what you cook most. Staples left out.
+  KR.watchList = function (limit) {
+    var score = {}, name = {};
+    var add = function (item, n) { var k = P.key(item); if (!k || S.isStaple(k)) return; score[k] = (score[k] || 0) + n; if (!name[k]) name[k] = item; };
+    db().groc.forEach(function (g) { if (!g.chk) add(g.name, 3); });
+    var start = S.weekStart();
+    db().plan.forEach(function (e) {
+      var r = e.rid && !e.left && e.day >= start && e.day < S.addDays(start, 14) && S.get(e.rid);
+      if (r) r.ings.forEach(function (i) { if (i.group == null && i.item && i.q != null) add(i.item, 2); });
+    });
+    db().recipes.forEach(function (r) {
+      var w = (r.cooked || 0) + (r.fav ? 1 : 0);
+      if (!w) return;
+      r.ings.forEach(function (i) { if (i.group == null && i.item && i.q != null) add(i.item, Math.min(w, 4) * 0.5); });
+    });
+    return Object.keys(score).sort(function (a, b) { return score[b] - score[a] || a.localeCompare(b); }).slice(0, limit || 12).map(function (k) { return name[k]; });
+  };
+  // Look the watch list up at your store, once a day at most, and keep what is on sale in db.sales.
+  // done(sales or null, why). Quiet: it never shows anything by itself.
+  KR.checkSales = function (force, done) {
+    var s = db().set;
+    if (!KR.hasStore()) return done && done(null, 'codes');
+    if (!force && (s.krAlerts === false || (db().sales && db().sales.at === S.day() && db().sales.loc === s.krLoc))) return done && done(db().sales, 'today');
+    var names = KR.watchList(12);
+    if (!names.length) return done && done(null, 'nothing');
+    KR.saleRun = KR.lookup(names, null, function (run) {
+      KR.saleRun = null;
+      if (run.why) return done && done(null, run.why);
+      var items = [];
+      run.items.forEach(function (x) {
+        var p = x.pick >= 0 && x.list[x.pick];
+        if (!p || !p.promo || !p.regular || p.promo >= p.regular) return;
+        items.push({ name: x.name, key: x.key, what: p.name, size: p.size, regular: p.regular, promo: p.promo, off: Math.round((1 - p.promo / p.regular) * 100) });
+      });
+      items.sort(function (a, b) { return b.off - a.off; });
+      var old = db().sales;
+      db().sales = { at: S.day(), loc: s.krLoc, store: s.krLocName, n: run.items.length, items: items, seen: old && old.seen && old.at === S.day() ? old.seen : '' };
+      S.changed();
+      done && done(db().sales);
+    });
+  };
+  // Recipes that use a food on sale.
+  KR.saleRecipes = function (key) {
+    return db().recipes.filter(function (r) { return r.ings.some(function (i) { var k = i.group == null && i.item && P.key(i.item); return k && (k === key || (' ' + k + ' ').indexOf(' ' + key + ' ') >= 0); }); });
+  };
+
+  // ---------- a cheaper one that works as well ----------
+  // For each name: the best match, and a cheaper product per unit that fits nearly as well (10% or more cheaper).
+  KR.cheaper = function (names, step, done) {
+    var run = { items: names.map(function (n) { return { name: n, key: P.key(n), base: null, alt: null, why: '', list: null }; }), n: 0, stopped: false, why: '' }, k = 0;
+    (function next() {
+      if (run.stopped) return;
+      if (k >= run.items.length) { run.done = true; return done && done(run); }
+      var x = run.items[k++];
+      KR.search(x.name, function (list, why) {
+        run.n++;
+        if (!list) {
+          x.why = why || 'down';
+          if (why === 'badcodes' || why === 'codes' || why === 'offline') { run.why = why; run.done = true; step && step(run); return done && done(run); }
+        } else {
+          x.list = list;
+          var base = list[0] && list[0].fit >= 0.5 ? list[0] : null, bu = base && KR.unitPrice(base);
+          x.base = base;
+          if (bu) {
+            var best = null, bestEach = bu.each * 0.9;
+            list.forEach(function (p) {
+              if (p === base || p.fit < Math.max(0.5, base.fit - 0.2)) return;
+              var u = KR.unitPrice(p);
+              if (u && u.k === bu.k && u.each < bestEach) { best = p; bestEach = u.each; }
+            });
+            if (best) { x.alt = best; x.save = Math.round((1 - bestEach / bu.each) * 100); }
+          }
+        }
+        step && step(run);
+        next();
+      });
+    })();
+    return run;
+  };
+  // Keep one product's price as the price for that food.
+  KR.use = function (name, p) {
+    var e = K.priceSet(name, KR.priceOf(p).toFixed(2), KR.amount(p.size) || '1');
+    if (e) { e.from = 'Kroger'; e.what = p.name; e.sale = !!(db().set.krSale && p.promo && p.promo < p.regular); S.changed(); }
+    return e;
+  };
   // Ingredients of a recipe that need a price (staples skipped).
   KR.needs = function (r, all) {
     var seen = {}, out = [];

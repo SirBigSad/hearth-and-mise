@@ -138,6 +138,52 @@ var n = 0, errs = [], p = null;
   await tap('[data-act="krall"]'); await p.waitForTimeout(1500); await shot('kroger-picks'); await scroll(600); await shot('kroger-picks-2');
   await tap('[data-act="krsave"]'); await shot('kroger-saved');
   await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); }); await tap('[data-act="tab"][data-v="cook"]');
+  // Deciding, spending and remembering: a year of cooks with photos, tastes and prices first.
+  await p.evaluate(function () {
+    var S = HM.S, rs = HM.db.recipes, y = S.day().slice(0, 4);
+    var pic = function (h1, h2) { var c = document.createElement('canvas'); c.width = 400; c.height = 300; var g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 400, 300); gr.addColorStop(0, h1); gr.addColorStop(1, h2); g.fillStyle = gr; g.fillRect(0, 0, 400, 300); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(200, 160, 90, 0, 7); g.fill(); var id = S.uid('p'); HM.APP.photoPut(id, c.toDataURL('image/jpeg', .8).replace(/^data:[^,]+,/, '')); return id; };
+    var cols = [['#C85A32', '#F6E3D9'], ['#4A6B53', '#E4ECE4'], ['#D97706', '#FBEBD3'], ['#6E655F', '#EAE2D6']];
+    [[0, '01-12', 5, 1], [1, '02-03', 4, 0], [0, '03-15', 5, 1], [2, '05-20', 3, 0], [8, '06-02', 5, 1], [9, '07-14', 4, 0], [0, '09-09', 4, 1], [10, '10-31', 5, 0], [1, '11-20', 4, 1], [11, '12-02', 5, 1]].forEach(function (c, k) {
+      var r = rs[c[0] % rs.length];
+      S.cooked(r, { rating: c[2], at: S.dateOf(y + '-' + c[1]).getTime() + 18 * 3600e3, text: k % 3 ? '' : 'Doubled the garlic. Worth it.', photo: c[3] ? pic(cols[k % 4][0], cols[k % 4][1]) : '', taste: k === 9 ? ['bland'] : k % 4 === 0 ? ['right'] : [] });
+    });
+    var pe = HM.db.prices[Object.keys(HM.db.prices)[0]];
+    if (pe) { pe.hist = [{ p: +(pe.p * 0.86).toFixed(2), text: pe.text, k: pe.k, per: pe.per, at: y + '-03-02', from: 'Kroger' }]; }
+    HM.db.set.name = 'Sam';
+    HM.V.stack = []; HM.V.sheet = null; HM.V.tab = 'cook'; HM.APP.render();
+  });
+  await tap('[data-act="roulette"]'); await p.waitForTimeout(100); await shot('roulette-spinning'); await p.waitForTimeout(1700); await shot('roulette');
+  await tap('[data-act="roulo"][data-v="quick"]'); await p.waitForTimeout(1700); await shot('roulette-quick');
+  await tap('[data-act="rouplan"]'); await tap('[data-act="back"]');
+  await tap('[data-act="tab"][data-v="plan"]'); await shot('plan-tools');
+  await p.evaluate(function () { HM.APP.sheet('budget'); }); await p.fill('[data-f="budget"]', '60'); await shot('budget-sheet'); await tap('[data-act="budgetsave"]');
+  await p.evaluate(function () { HM.V.week = HM.S.addDays(HM.S.weekStart(), 7); HM.APP.render(); });
+  await tap('[data-act="planfill"]'); await shot('fill-week'); await tap('.sheet [data-act="fillre"]'); await shot('fill-week-again'); await tap('[data-act="fillok"]'); await shot('plan-filled');
+  await tap('[data-act="weekgroc"]'); await tap('[data-act="tab"][data-v="groc"]'); await shot('grocery-total');
+  await tap('[data-act="krcheap"]'); await p.waitForTimeout(2500); await shot('cheaper'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.db.sales = null; HM.KR.checkSales(true, function () { HM.APP.render(); }); }); await p.waitForTimeout(2500);
+  await tap('[data-act="tab"][data-v="lib"]'); await shot('library-cards');
+  await tap('[data-act="sales"]'); await shot('sales'); await tap('[data-act="back"]');
+  await tap('.rcard'); await p.evaluate(function () { var r = HM.S.get(HM.APP.top().id); HM.APP.ACT.cook({ getAttribute: function (k) { return k === 'data-id' ? r.id : null; } }); HM.V.cook.done = true; HM.APP.render(); });
+  await tap('[data-act="cktaste"][data-v="bland"]'); await tap('[data-act="cktaste"][data-v="dry"]'); await shot('cook-taste');
+  await tap('[data-act="ckfinish"]'); await scroll(1000); await shot('recipe-last-time');
+  await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'looksp' }); }); await tap('[data-act="lookopen"][data-v="steak"]'); await shot('done-looks'); await scroll(0);
+  await tap('[data-act="lookopen"][data-v="eggs"]'); await shot('done-looks-eggs');
+  await p.evaluate(function () { HM.APP.sheet('looks', { v: 'onion' }); }); await shot('done-looks-sheet'); await shut(); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'diary' }); }); await shot('diary'); await tap('[data-act="dmode"][data-v="pics"]'); await shot('diary-photos'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'year', y: HM.S.day().slice(0, 4) }); }); await shot('year'); await scroll(700); await shot('year-2'); await scroll(1500); await shot('year-3'); await tap('[data-act="back"]');
+  await p.evaluate(function () { HM.APP.go({ s: 'prices' }); }); await shot('prices-trend');
+  await p.evaluate(function () { var k = Object.keys(HM.db.prices)[0]; HM.APP.sheet('price', { v: k }); }); await shot('price-history'); await shut(); await tap('[data-act="back"]');
+  await tap('.rcard'); await tap('[data-act="rmenu"]'); await tap('.menu [data-act="cardr"]'); await p.waitForTimeout(1500); await shot('card-linen');
+  var cardUrl = await p.evaluate(function () { return HM.V.card && HM.V.card.url || ''; });
+  if (cardUrl) require('fs').writeFileSync(path.join(dir, 'card-full.png'), Buffer.from(cardUrl.split(',')[1], 'base64'));
+  else throw new Error('the recipe card was not drawn');
+  await tap('[data-act="cardstyle"][data-v="cast"]'); await p.waitForTimeout(1500); await shot('card-cast');
+  await tap('[data-act="cardstyle"][data-v="index"]'); await p.waitForTimeout(1500); await shot('card-index');
+  await p.evaluate(function () { var img = document.querySelector('.cardprev img'); window._cardH = img ? img.naturalHeight : 0; });
+  await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.V.week = null; HM.APP.render(); }); await tap('[data-act="tab"][data-v="cook"]');
+  await shot('cook-tab-new');
   // The recipe's new parts.
   await tap('[data-act="tab"][data-v="lib"]'); await tap('.rcard');
   await scroll(300); await shot('recipe-tools');

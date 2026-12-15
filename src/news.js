@@ -3,18 +3,19 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'learn1',
-    title: 'Learn to cook, and Kroger prices',
+    id: 'decide1',
+    title: 'Deciding, saving and remembering',
     items: [
-      'Beginner help is on for everyone (turn it off in Settings): plain tips under steps, and Cook Mode shows one small bit of a step at a time.',
-      'Learn to cook: 10 short lessons, each with an easy recipe to make. A lesson is done when you cook its recipe.',
-      'Every recipe says Easy, Medium or Harder, and why. "Easy first" on the Library puts the simple ones on top.',
-      'A "Before you start" card on each recipe: the tools, the skills, and what to do first.',
-      'Guides: knife cuts with drawings, measuring, heat, food safety, a starter kitchen checklist, and what common ingredients are (tap the ? next to an ingredient).',
-      'Help in Cook Mode for when something goes wrong: too salty, burnt, runny, stuck and more.',
-      '"While you wait" hints in Cook Mode tell you what to do during a long step.',
-      '10 easy recipes were added to your library: eggs, pasta, rice, a grilled cheese and more.',
-      'Kroger prices: add your free Kroger codes in Settings, pick your store, and fill in prices for a recipe or your whole price list. Not tried against Kroger yet.'
+      'Dinner roulette: one tap picks tonight\'s dinner. Choose quick, easy, cheap or "use what I have", and spin again.',
+      'Fill the week: dinners for every open day, with no repeats and fresh food used twice. Tap a day to swap it.',
+      'A weekly food budget on the Plan. Fill the week keeps under it.',
+      'The grocery list shows what it will cost, in whole packages, with a price on each item.',
+      'Kroger sales: once a day, the app checks what you cook for sales and puts a card on the Library.',
+      'Find cheaper at Kroger: a cheaper match for the same amount, like the store brand or a bigger pack.',
+      'Prices keep their history, so you can see what went up.',
+      'How did it taste? Say so at the end of Cook Mode and get a fix now, and a reminder next time.',
+      'What done looks like: drawings for steak, chicken, eggs, pasta, onions and more, right from the step.',
+      'A cooking diary with your photos, a year in review, and any recipe as a picture to share.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

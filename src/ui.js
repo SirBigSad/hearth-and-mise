@@ -133,7 +133,7 @@
       '<div class="searchrow"><label class="search">' + ic('search') + '<input data-in="q" type="search" placeholder="Search recipes, ingredients…" value="' + esc(v.q) + '" enterkeyhint="search" autocomplete="off"></label>' +
       '<button class="sq' + (nf ? ' on' : '') + '" data-act="filters" aria-label="Filters">' + ic('filter') + (nf ? '<b class="badge">' + nf + '</b>' : '') + '</button></div>' +
       '<div class="chips">' + chips.map(function (c) { return '<button class="chip' + (v.chip === c ? ' on' : '') + '" data-act="chip" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>' +
-      news + (HM.L.on() && !db().set.learnHide ? U.learnCard(true) : '') + U.leftCard() + soonCard + '<div id="results">' + U.libResults() + '</div><div class="pad"></div></div>' +
+      news + U.yearCard() + U.saleCard() + U.dinnerCard() + (HM.L.on() && !db().set.learnHide ? U.learnCard(true) : '') + U.leftCard() + soonCard + '<div id="results">' + U.libResults() + '</div><div class="pad"></div></div>' +
       '<button class="fab" data-act="addsheet" aria-label="Add a recipe">' + ic('plus') + '</button>';
   };
   U.filterSheet = function () {
@@ -214,7 +214,7 @@
       U.seg([['us', 'US'], ['metric', 'Metric']], sc.sys, 'sys') + '</div>' +
       '<div class="scrub" data-scrub="' + r.id + '"><div class="sc-track"><i style="width:' + Math.min(100, Math.max(0, (Math.log(sc.f / 0.25) / Math.log(40)) * 100)).toFixed(1) + '%"></i></div>' +
       '<div class="sc-dets">' + mults.map(function (m) { return '<button class="det' + (Math.abs(sc.f - m) < 0.01 ? ' on' : '') + '" data-act="mult" data-v="' + m + '" style="left:' + (Math.log(m / 0.25) / Math.log(40) * 100).toFixed(1) + '%">' + (m === 0.5 ? '½' : m) + '×</button>'; }).join('') + '</div>' +
-      '<span class="sc-v mono">' + U.multText(sc.f) + '</span></div></div>' + U.costLine(r, sc) + U.rtools(r) +
+      '<span class="sc-v mono">' + U.multText(sc.f) + '</span></div></div>' + U.costLine(r, sc) + U.rtools(r) + U.tasteCard(r) +
       U.lbl('Ingredients', '<button class="link" data-act="togroc" data-id="' + r.id + '">' + ic('cart') + 'Add to list</button>');
     var groupOpen = false;
     r.ings.forEach(function (i) {
@@ -228,7 +228,7 @@
       var note = r.notes[s.id];
       var sh = P.stepHTML(s.text, r.ings, sc.f, sc.sys, { id: r.id + '-' + n, label: r.title + ', step ' + (n + 1) }), dn = HM.K.doneFor(r, s.text);
       if (db().set.techs !== false) sh = HM.K.techWrap(sh);
-      html += '<div class="step" data-hold="note" data-rid="' + r.id + '" data-id="' + s.id + '"><span class="sn mono">' + (n + 1) + '</span><div class="st-b"><p>' + sh + '</p>' + (dn ? U.doneChip(dn) : '') + (HM.L.on() ? U.stepTip(s.text) : '') +
+      html += '<div class="step" data-hold="note" data-rid="' + r.id + '" data-id="' + s.id + '"><span class="sn mono">' + (n + 1) + '</span><div class="st-b"><p>' + sh + '</p>' + (dn ? U.doneChip(dn) : '') + (HM.L.on() ? U.stepTip(s.text) + U.looksBtn(s.text) : '') +
         (note ? '<p class="mynote">' + ic('note') + esc(note) + '</p>' : '') + '</div></div>';
     });
     html += U.lbl('Cook journal', '<button class="link" data-act="logcook" data-id="' + r.id + '">' + ic('plus') + 'Log a cook</button>');
@@ -244,7 +244,7 @@
   U.jEntry = function (r, j) {
     return '<div class="jent" data-act="jedit" data-rid="' + r.id + '" data-id="' + j.id + '">' + (j.photo ? '<img class="jphoto" alt="" src="' + esc(HM.APP.photoSrc(j.photo)) + '">' : '') +
       '<div class="jb"><div class="jh"><b>' + esc(U.ago(j.at)) + '</b>' + (j.rating ? U.stars(j.rating) : '') + '</div>' +
-      (j.text ? '<p>' + esc(j.text) + '</p>' : '<p class="faint">No notes.</p>') + '</div></div>';
+      (j.text ? '<p>' + esc(j.text) + '</p>' : '<p class="faint">No notes.</p>') + (j.taste && j.taste.length ? '<small class="faint">Tasted: ' + esc(j.taste.map(HM.W.tasteOf).filter(Boolean).map(function (t) { return t.w.toLowerCase(); }).join(', ')) + '</small>' : '') + '</div></div>';
   };
   U.rmenu = function (r) {
     var item = function (act, icon, text, cls) { return '<button class="mrow' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-id="' + r.id + '">' + ic(icon) + '<span>' + text + '</span></button>'; };
@@ -253,7 +253,7 @@
       item('togroc', 'cart', 'Add ingredients to grocery list') + item('logcook', 'note', 'Log a cook') + item('history', 'history', 'Version history') +
       item('fork', 'fork', 'Make my own version') + item('mise', 'list', 'Get ready (mise en place)') + item('cost', 'cart', 'What it costs') +
       (HM.K.baker(r, 1) ? item('baker', 'scale', 'Baker\'s percentages') : '') + item('pansr', 'grid', 'Use a different pan') +
-      item('print', 'print', 'Print or save as PDF') + item('sharer', 'share', 'Share as text') +
+      item('print', 'print', 'Print or save as PDF') + item('cardr', 'image', 'Share as a picture') + item('sharer', 'share', 'Share as text') +
       item('delr', 'trash', 'Delete recipe', 'danger') + '</div>';
   };
   U.noteSheet = function (r, id) {
@@ -315,7 +315,7 @@
       '<button class="round ghost" data-act="sharegroc" aria-label="Share the list">' + ic('share') + '</button><button class="round ghost" data-act="pantry" aria-label="Pantry">' + ic('jar') + '</button></div></header>' +
       '<div class="searchrow"><label class="search">' + ic('search') + '<input data-in="gq" type="search" placeholder="Search" value="' + esc(v.gq || '') + '" autocomplete="off"></label>' +
       '<button class="link" data-act="clearchk"' + (checked ? '' : ' disabled') + '>Clear checked</button></div>' +
-      U.storeChips() + '<form class="addrow" data-act="grocadd"><input data-f="gadd" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done"><button class="round acc" type="submit" aria-label="Add">' + ic('plus') + '</button></form>';
+      U.storeChips() + '<form class="addrow" data-act="grocadd"><input data-f="gadd" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done"><button class="round acc" type="submit" aria-label="Add">' + ic('plus') + '</button></form>' + U.grocTop();
     if (v.skipped && v.skipped.length) html += '<p class="hint skip">' + ic('jar') + 'Left off what you always have: ' + esc(v.skipped.slice(0, 6).join(', ')) + '. <button class="link" data-act="pantry">Pantry</button></p>';
     if (!all.length) return html + U.empty('cart', 'Nothing to buy yet', 'Add ingredients from a recipe page, or a whole week from Plan. Things you always have are left off.', '<button class="btn" data-act="tab" data-v="plan">' + ic('cal') + 'Open the meal plan</button>') + '</div>';
     groups.forEach(function (g) {
@@ -327,7 +327,7 @@
         var from = it.from.map(S.get).filter(Boolean).map(function (r) { return r.title; });
         html += '<div class="gi' + (it.chk ? ' done' : '') + '" data-act="gchk" data-id="' + it.id + '" data-hold="gedit"><span class="box">' + ic('check') + '</span><span class="gi-t">' +
           (amt ? '<b class="mono q">' + esc(amt) + '</b> ' : '') + '<span>' + esc(name) + '</span><s class="strike"></s>' +
-          (from.length ? '<small>' + esc(from.slice(0, 2).join(', ') + (from.length > 2 ? ' +' + (from.length - 2) : '')) + '</small>' : '') + '</span></div>';
+          (from.length ? '<small>' + esc(from.slice(0, 2).join(', ') + (from.length > 2 ? ' +' + (from.length - 2) : '')) + '</small>' : '') + '</span>' + U.grocPrice(it) + '</div>';
       });
       html += '</section>';
     });
@@ -350,7 +350,7 @@
     var html = '<div class="scroll" data-key="plan"><header class="page-top"><h1>Meal Plan</h1></header>' +
       '<div class="weeknav"><button class="round ghost" data-act="week" data-d="-7" aria-label="Last week">' + ic('back') + '</button><span><b>' + fmt(start) + ' – ' + fmt(end) + '</b>' +
       (start !== S.weekStart() ? '<button class="link" data-act="week" data-d="0">This week</button>' : '<small>This week</small>') + '</span>' +
-      '<button class="round ghost" data-act="week" data-d="7" aria-label="Next week">' + ic('next') + '</button></div>' + U.rotateRow();
+      '<button class="round ghost" data-act="week" data-d="7" aria-label="Next week">' + ic('next') + '</button></div>' + U.budgetBar(start) + U.planTools(start) + U.rotateRow();
     var meals = 0;
     for (var k = 0; k < 7; k++) {
       var day = S.addDays(start, k), ents = S.planDay(day), d = S.dateOf(day);
@@ -365,7 +365,7 @@
         }).join('') : '') + '<button class="padd" data-act="planadd" data-v="' + day + '">' + ic('plus') + (ents.length ? '' : 'Plan a meal') + '</button></div></div></section>';
     }
     html += '<div class="pad-x"><button class="btn primary wide" data-act="weekgroc"' + (meals ? '' : ' disabled') + '>' + ic('cart') + 'Add this week to the grocery list</button>' +
-      '<p class="hint">Scaled to the servings you planned, with leftovers counted on the day you cook. Staples are left off.</p>' + U.weekCost(start) + '</div><div class="pad"></div></div>';
+      '<p class="hint">Scaled to the servings you planned, with leftovers counted on the day you cook. Staples are left off.</p>' + (HM.W.budget() ? '' : U.weekCost(start)) + '</div><div class="pad"></div></div>';
     return html;
   };
   // Adding to the plan: pick the slot, then a recipe (or leftovers, or a note), and servings.
@@ -405,7 +405,8 @@
     var nl = HM.K.leftNow().length;
     html += U.learnCard(false);
     html += '<div class="ktiles">' + tile('timeline', 'clock', 'Meal timeline', 'Dishes ready together') + tile('bigt', 'timer', 'Big timers', 'Read across the room') +
-      tile('leftp', 'jar', 'Leftovers', nl ? nl + ' put away' : 'What\'s in the fridge') + tile('stats', 'spark', 'Your numbers', 'Cooks, streaks, favourites') + '</div>' +
+      tile('leftp', 'jar', 'Leftovers', nl ? nl + ' put away' : 'What\'s in the fridge') + tile('stats', 'spark', 'Your numbers', 'Cooks, streaks, favourites') +
+      tile('roulette', 'spark', 'Dinner roulette', 'Let it pick tonight') + tile('diary', 'image', 'Cooking diary', 'Your cooks and photos') + '</div>' +
       '<button class="srow link-row card" data-act="tools">' + ic('grid') + '<span><b>Kitchen tools</b><small>Pans and ovens, done temperatures, cooking words, swaps</small></span>' + ic('next') + '</button>';
     var tms = db().timers.filter(function (t) { return !t.gone; });
     if (tms.length) html += U.lbl('Timers', '<button class="link" data-act="bigt">' + ic('timer') + 'Big view</button>') + '<div class="card">' + tms.map(HM.COOK.timerRow).join('') + '</div>';
@@ -416,9 +417,11 @@
     var js = [];
     db().recipes.forEach(function (r) { r.journal.forEach(function (j) { js.push({ r: r, j: j }); }); });
     js.sort(function (a, b) { return b.j.at - a.j.at; });
-    html += U.lbl('Cook journal');
+    html += U.lbl('Cook journal', js.length ? '<button class="link" data-act="diary">' + ic('image') + 'Diary</button>' : '');
     if (!js.length) html += '<p class="hint pad-x">Finish a recipe in Cook Mode, or tap "Log a cook" on a recipe page, and your notes and ratings collect here.</p>';
-    js.slice(0, 20).forEach(function (x) { html += '<div class="jwrap"><button class="jr" data-act="open" data-id="' + x.r.id + '">' + esc(x.r.title) + '</button>' + U.jEntry(x.r, x.j) + '</div>'; });
+    js.slice(0, 5).forEach(function (x) { html += '<div class="jwrap"><button class="jr" data-act="open" data-id="' + x.r.id + '">' + esc(x.r.title) + '</button>' + U.jEntry(x.r, x.j) + '</div>'; });
+    if (js.length > 5) html += '<button class="link more" data-act="diary">See all ' + js.length + ' in the diary</button>';
+    if (js.length) html += '<button class="srow link-row card" data-act="year" data-v="' + S.day().slice(0, 4) + '">' + ic('spark') + '<span><b>Your year in the kitchen</b><small>What you cooked, learned and loved in ' + S.day().slice(0, 4) + '</small></span>' + ic('next') + '</button>';
     var fresh = db().recipes.filter(function (r) { return !r.cooked; });
     if (fresh.length) {
       var d = new Date().getDate();
@@ -503,7 +506,7 @@
   // ---------- settings ----------
   U.settings = function () {
     var s = db().set, row = function (title, sub, ctl) { return '<div class="srow"><span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + ctl + '</div>'; };
-    var link = function (act, icon, title, sub) { return '<button class="srow link-row" data-act="' + act + '">' + ic(icon) + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + ic('next') + '</button>'; };
+    var link = function (act, icon, title, sub, extra) { return '<button class="srow link-row" data-act="' + act + '"' + (extra || '') + '>' + ic(icon) + '<span><b>' + title + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + ic('next') + '</button>'; };
     var n = db().recipes.length, samples = db().recipes.filter(function (r) { return r.sample; }).length;
     return U.bar('Settings') + '<div class="scroll" data-key="settings">' +
       U.lbl('You') + '<div class="card"><label class="srow"><span><b>Your name</b><small>For the greeting on the Library.</small></span><input class="field sm" data-in="name" value="' + esc(s.name) + '" placeholder="Cook"></label></div>' +
@@ -519,8 +522,9 @@
       row('Read steps aloud', 'Each step is read out as you reach it, in the phone\'s own voice.', U.toggle(s.speak, 'set', ' data-k="speak"')) +
       row('Help with cooking words', 'Words like sear and fold are underlined in steps; tap one for a short guide.', U.toggle(s.techs !== false, 'set', ' data-k="techs"')) + '</div>' +
       U.lbl('Grocery') + '<div class="card">' + link('aisles', 'list', 'Shops and aisle order', 'One or more shops, each in the order you walk it.') + link('pantry', 'jar', 'Pantry', 'Staples to leave off lists, and what you have.') +
-      link('prices', 'cart', 'Prices', 'What you pay, for recipe and week costs.') + link('kroger', 'cart', 'Kroger prices', HM.KR.hasStore() ? 'From ' + esc(s.krLocName) : 'Look up real prices at your Kroger store.') + '</div>' +
-      U.lbl('Kitchen') + '<div class="card">' + link('tools', 'grid', 'Kitchen tools', 'Pans and ovens, done temperatures, cooking words, swaps.') + link('leftp', 'jar', 'Leftovers', 'What is in the fridge and freezer.') + link('stats', 'spark', 'Your numbers', 'Cooks, streaks and favourites.') + '</div>' +
+      link('prices', 'cart', 'Prices', 'What you pay, for recipe and week costs.') + link('budget', 'cart', 'Weekly food budget', HM.W.budget() ? esc(HM.K.money(HM.W.budget())) + ' a week' : 'Off') +
+      link('kroger', 'cart', 'Kroger prices', HM.KR.hasStore() ? 'From ' + esc(s.krLocName) : 'Look up real prices at your Kroger store.') + (HM.KR.hasStore() ? link('sales', 'bell', 'Kroger sales', s.krAlerts === false ? 'Off' : 'Checked once a day on what you cook.') : '') + '</div>' +
+      U.lbl('Kitchen') + '<div class="card">' + link('tools', 'grid', 'Kitchen tools', 'Pans and ovens, done temperatures, cooking words, swaps.') + link('leftp', 'jar', 'Leftovers', 'What is in the fridge and freezer.') + link('stats', 'spark', 'Your numbers', 'Cooks, streaks and favourites.') + link('diary', 'image', 'Cooking diary', 'Every cook with its notes and photos.') + link('year', 'spark', 'Year in review', 'Your year in the kitchen.', ' data-v="' + S.day().slice(0, 4) + '"') + '</div>' +
       U.lbl('Your recipes') + '<div class="card">' +
       link('exp_json', 'download', 'Save a backup', 'Everything, photos included, in one file. Opens again here.') +
       link('exp_md', 'text', 'Export as Markdown', 'A zip with a folder per recipe and its photo.') +
@@ -559,6 +563,11 @@
       sec('spark', 'Your numbers and more', ['<b>Your numbers</b> shows how often you cook, your streak, most cooked and best rated, and a calendar of cooking days.', '<b>Nutrition</b> on a recipe is a rough estimate per serving from a built-in food table. It says which ingredients it could not count.', 'Plan shows favourites you <b>haven\'t had in a while</b>. Recipes show <b>more like this</b>, and tags are tappable.', 'Mark a recipe as a <b>family recipe</b> when editing it, with who it came from, its story and a photo of the card.', 'Settings, <b>Find duplicates</b> spots recipes that look like the same dish and merges them, keeping their cooks and notes.', '<b>Read steps aloud</b> (Settings, or Read in Cook Mode) reads each step in the phone\'s own voice. <b>Big timers</b> shows every timer large.']) +
       sec('book', 'New to cooking', ['<b>Beginner help</b> (on at first; Settings) shows how hard each recipe is, a <b>Before you start</b> card with tools, skills and an honest time, a tip under every step, and a <b>?</b> next to ingredients that says what it is and where to find it.', 'In Cook Mode it shows one small action at a time, what to do while something cooks, and a <b>Help</b> button in the row of tools for when something goes wrong.', '<b>Learn to cook</b> (Cook tab) is ten lessons, each a real recipe, from eggs to banana bread. Finish one in Cook Mode and it is ticked off. The guides cover knife cuts, measuring, heat, ingredients, food safety and a starter kitchen.']) +
       sec('cart', 'Kroger prices', ['Settings, Kroger prices: paste the two codes from a free account at developer.kroger.com, find your store by zip code, then <b>Fill in prices</b>. Each ingredient gets the best match picked for you; check them and save.', 'On a recipe, <b>What it costs</b> has a Kroger button for just that recipe. It only looks up prices; it never orders anything.']) +
+      sec('spark', 'Deciding what to cook', ['<b>Dinner roulette</b> (Cook tab, the Plan, or the Library in the afternoon) picks a dinner from your recipes: favorites and good ratings more often, nothing you had in the last few days, quick ones on weeknights. Choose 30 minutes or less, Easy, Use what I have or Cheap, and spin again as often as you like.', '<b>Fill the week</b> on the Plan picks dinners for every open day from today: no repeats, not the same meat or cuisine two days running, and fresh food like spinach or parmesan used in two meals so it doesn\'t go off. Tap a day to swap just that one.']) +
+      sec('cart', 'Budget and the shop', ['Set a <b>weekly food budget</b> on the Plan or in Prices. The Plan shows how much of it the week\'s meals use, and Fill the week keeps under it.', 'The <b>grocery list</b> shows what it will cost, in whole packages (you can\'t buy 2 tablespoons of butter), with the price next to each item.', 'Each price keeps its <b>history</b>: the Prices page marks what went up or down, and tapping a price shows the old ones.']) +
+      sec('bell', 'Kroger sales and cheaper picks', ['With Kroger set up, the app checks about 12 foods you cook most, have planned or have on your list for sales, once a day when you open it. A card on the Library says what is on sale; tap it to see the recipes that use it, add it to your list, or use the sale price.', '<b>Find cheaper</b> on the grocery list looks for something at your store that costs at least 10% less for the same amount and fits as well, like the store brand or a bigger pack.']) +
+      sec('note', 'Taste and what done looks like', ['At the end of Cook Mode, say how it tasted: bland, too salty, dry and so on. You get a fix for the plate in front of you, and next time the recipe and Cook Mode remind you what to do differently.', '<b>What done looks like</b> (Kitchen tools, Guides) has drawings for steak, chicken, eggs, pasta, rice, onions, garlic, pancakes, cakes, fish and shrimp. With beginner help on, steps about them show a button to see it.']) +
+      sec('image', 'Your diary, your year, cards to share', ['The <b>Cooking diary</b> (Cook tab) is every cook with its stars, notes, how it tasted and photo, by month, or just the photos.', '<b>Year in review</b> shows what you cooked most, your best month, skills you picked up, lessons done and what it cost. In December a card on the Library offers it.', '<b>Share as a picture</b> in a recipe\'s menu makes a picture of the whole recipe in Linen, Cast iron or Index card style, to text or save to your photos.']) +
       sec('download', 'Your data', ['Everything stays on this phone. Settings has a backup file, Markdown, Schema.org recipe data and a Paprika file. Print turns any recipe, collection or the whole book into a PDF or paper.']) +
       '<div class="pad"></div></div>';
   };

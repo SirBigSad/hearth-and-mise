@@ -158,7 +158,7 @@
     var prog = '<div class="ck-prog">' + r.steps.map(function (s, k) { return '<i class="' + (k < c.step || c.done ? 'past' : k === c.step ? 'now' : '') + '"></i>'; }).join('') + '</div>';
     var body;
     if (c.done) {
-      body = '<div class="ck-done"><div class="ck-cover">' + U.cover(r) + '</div><h2>Nicely done.</h2><p>How did it turn out?</p>' + U.stars(c.rating, 'ckstar', true) +
+      body = '<div class="ck-done"><div class="ck-cover">' + U.cover(r) + '</div><h2>Nicely done.</h2><p>How did it turn out?</p>' + U.stars(c.rating, 'ckstar', true) + U.tasteChips(c) +
         '<textarea class="field dark" data-f="cknote" rows="3" placeholder="What would you change next time?">' + esc(c.note || '') + '</textarea>' +
         '<div class="row-btns"><button class="btn dark" data-act="ckphoto">' + ic('camera') + (c.photo ? 'Photo added' : 'Add a photo') + '</button></div>' +
         '<div class="sc-row ckleft"><span class="sc-l">Leftovers to put away</span><div class="stepper dark"><button data-act="ckleft" data-d="-1" aria-label="Fewer">' + ic('minus') + '</button><b class="mono">' + (c.left || 0) + '</b><button data-act="ckleft" data-d="1" aria-label="More">' + ic('plus') + '</button></div></div>' +
@@ -173,7 +173,8 @@
         (chips ? '<div class="ck-chips">' + chips + '</div>' : '') +
         C.textHTML(r, c) +
         (HM.K.doneFor(r, s.text) ? U.doneChip(HM.K.doneFor(r, s.text)) : '') +
-        (HM.L.on() ? U.stepTip(P.stripTags(C.parts(r, c.step)[Math.min(c.sub || 0, C.parts(r, c.step).length - 1)]), true) + U.waitHTML(HM.L.whileWait(r, c.step, sc.f, sc.sys)) : '') +
+        (HM.L.on() ? U.stepTip(P.stripTags(C.parts(r, c.step)[Math.min(c.sub || 0, C.parts(r, c.step).length - 1)]), true) + U.waitHTML(HM.L.whileWait(r, c.step, sc.f, sc.sys)) + U.looksBtn(s.text, true) : '') +
+        (c.step === 0 && !c.sub ? U.tasteCard(r, true) : '') +
         (r.notes[s.id] ? '<p class="mynote dark">' + ic('note') + esc(r.notes[s.id]) + '</p>' : '') + '</div>';
     }
     var s2 = db().set, tools = c.done ? '' : '<div class="ck-tools"><button class="ckt" data-act="ckdrawer">' + ic('list') + 'Ingredients</button>' + (HM.L.on() ? '<button class="ckt" data-act="fixes">' + ic('info') + 'Help</button>' : '') +
@@ -200,7 +201,7 @@
     if (!r) return;
     var note = document.querySelector('[data-f="cknote"]');
     var lesson = !r.cooked && HM.D.lessons.filter(function (l) { return l.key === r.sample; })[0];
-    S.cooked(r, { rating: c.rating, text: note ? note.value : c.note, photo: c.photo || '', serves: U.scaleOf(r).serves });
+    S.cooked(r, { rating: c.rating, text: note ? note.value : c.note, photo: c.photo || '', serves: U.scaleOf(r).serves, taste: c.taste || [] });
     if (c.left) HM.K.leftAdd({ rid: r.id, serves: c.left });
     V().checks[r.id] = {};
     C.close();

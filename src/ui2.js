@@ -60,7 +60,7 @@
       srow('timeline', 'clock', 'Meal timeline', 'Cook two or three dishes and have them ready together.') + '</div>' +
       U.lbl('Guides') + '<div class="card">' + srow('cuts', 'grid', 'Knife cuts', 'Chop, dice, mince, slice, and holding the knife safely.') + srow('measure', 'scale', 'Measuring', 'Teaspoon or tablespoon, cups, flour, a pinch.') +
       srow('heat', 'flame', 'Heat', 'Low to high, and how to tell a pan is hot.') + srow('ingguide', 'leaf', 'Ingredients', 'What it is and where it is in the store.') +
-      srow('safety', 'therm', 'Food safety', 'Raw meat, cooked temperatures, leftovers.') + srow('kit', 'pot', 'Starter kitchen', 'The tools and pantry basics worth having.') + '</div><div class="pad"></div></div>';
+      srow('looksp', 'eye', 'What done looks like', 'Steak, chicken, eggs, pasta, onions and more, drawn.') + srow('safety', 'therm', 'Food safety', 'Raw meat, cooked temperatures, leftovers.') + srow('kit', 'pot', 'Starter kitchen', 'The tools and pantry basics worth having.') + '</div><div class="pad"></div></div>';
   };
 
   // ---------- pans and ovens ----------
@@ -221,16 +221,17 @@
     var pe = K.priceOf(name) || {};
     return '<div class="sh-h"><h2>' + esc(name) + '</h2></div><div class="sh-b"><p class="hint">What you pay, and for how much. For example 3.99 for 1 lb, or 0.50 for 1.</p>' +
       '<div class="fl2"><label class="fl">Price (' + esc(K.cur()) + ')<input class="field num" data-f="pp" type="number" inputmode="decimal" step="0.01" value="' + esc(pe.p != null ? pe.p : '') + '"></label>' +
-      '<label class="fl">For<input class="field" data-f="pa" value="' + esc(pe.text || '1') + '" placeholder="1 lb"></label></div></div>' +
+      '<label class="fl">For<input class="field" data-f="pa" value="' + esc(pe.text || '1') + '" placeholder="1 lb"></label></div>' + U.priceHist(name) + '</div>' +
       '<div class="sh-f">' + (pe.p != null ? '<button class="btn" data-act="pricedel" data-v="' + esc(name) + '">Remove</button>' : '') + '<button class="btn primary wide" data-act="pricesave" data-v="' + esc(name) + '">Save</button></div>';
   };
   U.prices = function () {
     var list = K.priceList(), q = (V().prq || '').toLowerCase();
     if (q) list = list.filter(function (x) { return x.key.indexOf(q) >= 0; });
     var priced = list.filter(function (x) { return K.priceOf(x.name); }), rest = list.filter(function (x) { return !K.priceOf(x.name); });
-    var row = function (x) { var pe = K.priceOf(x.name); return '<button class="srow" data-act="price" data-v="' + esc(x.name) + '"><span><b>' + esc(x.key) + '</b><small>In ' + x.n + ' recipe' + (x.n > 1 ? 's' : '') + '</small></span>' + (pe ? '<b class="mono">' + esc(K.money(pe.p)) + ' / ' + esc(pe.text) + (pe.from ? '<small class="from">' + esc(pe.from) + (pe.sale ? ', sale' : '') + '</small>' : '') + '</b>' : '<b class="faint">Add</b>') + '</button>'; };
+    var row = function (x) { var pe = K.priceOf(x.name); return '<button class="srow" data-act="price" data-v="' + esc(x.name) + '"><span><b>' + esc(x.key) + '</b><small>In ' + x.n + ' recipe' + (x.n > 1 ? 's' : '') + '</small></span>' + (pe ? '<b class="mono">' + U.trendTag(x.name) + esc(K.money(pe.p)) + ' / ' + esc(pe.text) + (pe.from ? '<small class="from">' + esc(pe.from) + (pe.sale ? ', sale' : '') + '</small>' : '') + '</b>' : '<b class="faint">Add</b>') + '</button>'; };
     return U.bar('Prices') + '<div class="scroll" data-key="prices"><p class="hint pad-x">Type what you pay once. Recipes then show about what a serving costs, and the meal plan shows the week. You can also add a price from any grocery item.</p>' +
-      '<div class="card pad-card"><div class="srow"><span><b>Currency</b></span>' + U.seg([['$', '$'], ['€', '€'], ['£', '£']], K.cur(), 'cur') + '</div></div>' +
+      '<div class="card pad-card"><div class="srow"><span><b>Currency</b></span>' + U.seg([['$', '$'], ['€', '€'], ['£', '£']], K.cur(), 'cur') + '</div>' +
+      srow('budget', 'cart', 'Weekly food budget', HM.W.budget() ? esc(K.money(HM.W.budget())) + ' a week for planned meals' : 'Off. Set one to keep the week\'s plan under it.') + '</div>' +
       '<div class="pad-x"><button class="btn wide" data-act="' + (HM.KR.hasStore() ? 'krall' : 'kroger') + '">' + ic('cart') + (HM.KR.hasStore() ? 'Fill in prices from Kroger' : 'Get real prices from Kroger') + '</button></div>' +
       '<label class="search pad-x2">' + ic('search') + '<input data-in="prq" type="search" placeholder="Find an ingredient" value="' + esc(V().prq || '') + '" autocomplete="off"></label>' +
       (priced.length ? U.lbl('Priced') + '<div class="card">' + priced.map(row).join('') + '</div>' : '') +
