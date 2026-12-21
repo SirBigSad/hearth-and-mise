@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new Client(true));
         web.loadUrl(ORIGIN + "/index.html");
-        try { Timers.channels(this); } catch (Throwable ignored) { }
+        try { Timers.channels(this); Reminders.channels(this); } catch (Throwable ignored) { }
         showLastCrash();
     }
 
@@ -879,6 +879,10 @@ public class MainActivity extends Activity {
 
         /** A request to Kroger's price service: {method, url, headers, body}. Answers cb('api', {ok, code, text}). Only api.kroger.com. */
         @JavascriptInterface public void api(String spec) { callApi(spec); }
+
+        @JavascriptInterface public void watch(String json) { Reminders.setWatch(MainActivity.this, json); }
+
+        @JavascriptInterface public void remind(String json) { Reminders.setPlan(MainActivity.this, json); }
 
         @JavascriptInterface public void krSignIn(String url, String redirect) {
             if (url != null && url.startsWith("https://api.kroger.com/") && redirect != null && redirect.startsWith("http")) runOnUiThread(() -> openKrSignIn(url, redirect));

@@ -223,7 +223,7 @@
       '<div class="fl2"><label class="fl">Price (' + esc(K.cur()) + ')<input class="field num" data-f="pp" type="number" inputmode="decimal" step="0.01" value="' + esc(pe.p != null ? pe.p : '') + '"></label>' +
       '<label class="fl">For<input class="field" data-f="pa" value="' + esc(pe.text || '1') + '" placeholder="1 lb"></label></div>' +
       (pe && HM.KR.doubt(name) ? '<div class="krdoubt">' + ic('info') + '<p>This might be the wrong product. <b>' + esc(pe.what) + '</b> doesn\'t look like ' + esc(HM.KR.term(name)) + '.</p><button class="btn wide" data-act="krredo" data-v="' + esc(name) + '">' + ic('search') + 'Find the right one</button></div>' : '') +
-      (HM.KR.link(pe) ? '<button class="btn wide krsee" data-act="openurl" data-url="' + esc(HM.KR.link(pe)) + '">' + ic('cart') + '<span>See it at Kroger<small>' + esc(pe.what || '') + '</small></span><i>↗</i></button>' : '') + U.priceHist(name) + '</div>' +
+      (HM.KR.link(pe) ? '<button class="btn wide krsee" data-act="openurl" data-url="' + esc(HM.KR.link(pe)) + '">' + ic('cart') + '<span>See it at Kroger<small>' + esc(pe.what || '') + '</small></span><i>↗</i></button>' : '') + (U.watchRow ? U.watchRow(name) : '') + U.priceHist(name) + '</div>' +
       '<div class="sh-f">' + (pe.p != null ? '<button class="btn" data-act="pricedel" data-v="' + esc(name) + '">Remove</button>' : '') + '<button class="btn primary wide" data-act="pricesave" data-v="' + esc(name) + '">Save</button></div>';
   };
   U.prices = function () {

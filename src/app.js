@@ -143,11 +143,18 @@
       else if (p === 'journal' && V.jd) { grabJ(); V.jd.photo = d.id; }
       else if (p === 'cook' && V.cook) { V.cook.photo = d.id; }
       else if (p === 'famcard' && V.draft) { E.grab(); V.draft.famCard = d.id; V.draft.famOn = true; }
+      else if (p === 'receipt') { V.ocrFor = 'receipt'; A.toast('Reading the receipt…', 'camera', 8000); if (N) A.native('ocr', d.id); else CB.ocr({ ok: false, why: 'browser' }); }
       else if (p === 'scan') { V.scanning = d.id; A.toast('Reading the page…', 'camera', 8000); if (N) A.native('ocr', d.id); else CB.ocr({ ok: false, why: 'browser' }); }
       A.render();
     },
     ocr: function (d) {
       V.toast = null;
+      if (V.ocrFor === 'receipt') {
+        V.ocrFor = null;
+        if (!d || !d.ok) { A.toast(d && d.why === 'browser' ? 'Reading photos works on the phone; paste the words instead.' : 'Could not read that photo', 'info', 4000); return A.render(); }
+        V.rcpt = HM.SH.readReceipt(d.text); V.rcptOpt = {};
+        return A.render();
+      }
       if (!d || !d.ok) { A.toast(d && d.why === 'browser' ? 'Scanning reads words on the phone; it is not available here.' : 'Could not read that photo', 'info', 4000); return A.render(); }
       E.scanned(d.text, V.scanning);
       A.render();
@@ -231,7 +238,8 @@
       var t = V.stack.pop();
       if (t.s === 'edit') V.draft = null;
       if (t.s === 'history') { V.hopen = null; V.hcmp = null; }
-      if (t.s === 'big') A.awake(false);
+      if (t.s === 'big' || t.s === 'trip') A.awake(false);
+      if (t.s === 'receipt') { V.rcpt = null; V.rcptOpt = {}; }
       if (t.s === 'krrun' && V.krrun) { V.krrun.stopped = true; V.krrun = null; }
       if (t.s === 'krcheap' && V.krcheap) { V.krcheap.stopped = true; V.krcheap = null; }
       if (t.s === 'krcart' && V.krcart) { if (V.krcart.find) V.krcart.find.stopped = true; V.krcart = null; }
@@ -303,6 +311,9 @@
         case 'krrun': return U.krRun();
         case 'krlinks': return U.krLinks();
         case 'krcart': return U.krCart();
+        case 'trip': return U.trip();
+        case 'receipt': return U.receipt();
+        case 'spendp': return U.spendP();
         case 'roulette': return U.roulette();
         case 'looksp': return U.looksP();
         case 'sales': return U.sales();
@@ -352,6 +363,9 @@
       case 'looks': inner = U.looksSheet(s.v); break;
       case 'fill': inner = U.fillSheet(); break;
       case 'budget': inner = U.budgetSheet(); break;
+      case 'tripend': inner = U.tripEnd(); break;
+      case 'rpick': inner = U.rpickSheet(s.i); break;
+      case 'spendadd': inner = U.spendSheet(); break;
       case 'cardsh': inner = r ? U.cardSheet(r) : ''; break;
       case 'tlpick': inner = U.tlPick(); break;
       case 'leftadd': inner = U.leftSheet(); break;
@@ -634,6 +648,56 @@
       if (!KR.hasStore()) return ACT.kroger();
       var names = K.priceList().filter(function (x) { return (!K.priceOf(x.name) && !S.isStaple(x.key)) || KR.doubt(x.name); }).slice(0, 30).map(function (x) { return x.name; });
       krStart(names, '');
+    },
+    // ---------- shopping ----------
+    gsort: function (el) { HM.db.set.gsort = el.getAttribute('data-v') === 'kr' ? 'kr' : 'shop'; S.changed(); A.buzz('seg'); },
+    gfindaisle: function () {
+      if (!KR.hasStore() || V.gaisle) return;
+      var names = HM.db.groc.filter(function (g) { return !g.chk && !KR.aisleOf(g.name); }).map(function (g) { return g.name; });
+      if (!names.length) return;
+      V.gaisle = KR.linkAll(names, function () { A.render(); }, function (run) { V.gaisle = null; if (run.why) A.toast(KR.why(run.why), 'info'); A.render(); });
+    },
+    trip: function () { A.push({ s: 'trip' }); A.awake(true); A.buzz('confirm'); },
+    tripend: function () { V.sheet = { k: 'tripend' }; },
+    tripclr: function () { V.tripClear = V.tripClear === false; },
+    tripsave: function () {
+      var paid = +val('paid') || 0, n = HM.SH.endTrip(paid, V.tripClear !== false);
+      V.sheet = null; if (A.top() && A.top().s === 'trip') { V.stack.pop(); A.awake(false); }
+      A.buzz('confirm'); A.toast(paid ? 'Saved ' + K.money(paid) + ' for ' + n + ' thing' + (n === 1 ? '' : 's') : 'Shopping done', 'check');
+    },
+    receipt: function () {
+      V.sheet = null; V.rcpt = null; V.rcptOpt = {};
+      if (A.top() && A.top().s === 'trip') { HM.SH.endTrip(0, false); }
+      A.push({ s: 'receipt' });
+    },
+    rcam: function () {
+      if (!N) { A.toast('Photos are read on the phone. Paste the words below to try it here.', 'info', 4000); return; }
+      waiting.photo = 'receipt'; A.native('pickPhoto', 'camera', 'receipt');
+    },
+    rread: function () { var t = val('rtext'); if (!t.trim()) return; V.rcpt = HM.SH.readReceipt(t); V.rcptOpt = {}; },
+    rpick: function (el) { V.sheet = { k: 'rpick', i: +el.getAttribute('data-i') }; },
+    rset: function (el) { var x = V.rcpt && V.rcpt.items[+el.getAttribute('data-i')]; if (x) { x.food = el.getAttribute('data-v'); x.on = !!x.food; } V.sheet = null; A.buzz('tick'); },
+    ropt: function (el) { var o = V.rcptOpt || (V.rcptOpt = {}), k = el.getAttribute('data-k'); o[k] = o[k] === false; A.buzz('tick'); },
+    rsave: function () {
+      var r = V.rcpt, o = V.rcptOpt || {}; if (!r) return;
+      var total = o.total != null ? +o.total : r.total;
+      var res = HM.SH.saveReceipt(r, { prices: o.prices !== false, pantry: o.pantry !== false, check: o.check !== false, spend: o.spend !== false, total: total });
+      V.rcpt = null; V.rcptOpt = {}; V.stack.pop();
+      A.buzz('confirm');
+      A.toast([res.prices ? res.prices + ' price' + (res.prices === 1 ? '' : 's') : '', res.pantry ? res.pantry + ' in the pantry' : '', res.spent ? K.money(res.spent) + ' spent' : ''].filter(Boolean).join(', ') || 'Nothing to save', 'check', 4000);
+    },
+    spendp: function () { A.push({ s: 'spendp' }); },
+    spendadd: function () { V.sheet = { k: 'spendadd' }; },
+    spendsave: function () {
+      var e = S.spendAdd(val('spamt'), { day: val('spday') || S.day(), note: P.clean(val('spnote')), from: 'typed' });
+      if (!e) { A.toast('Type what you paid', 'info'); return; }
+      V.sheet = null; A.buzz('confirm');
+    },
+    spenddel: function (el) { var id = el.getAttribute('data-id'); HM.db.spend = HM.db.spend.filter(function (e) { return e.id !== id; }); S.changed(); A.buzz('tick'); },
+    watch: function (el) {
+      var n = el.getAttribute('data-v'), on = HM.SH.watch(n, !HM.SH.watching(n));
+      A.buzz('tick'); A.watchSync();
+      if (on) A.toast(KR.cartPick(n) ? 'You\'ll hear when ' + KR.term(n) + ' is on sale' : 'Get its price from Kroger first, so there is a product to watch', 'bell', 3500);
     },
     // Add to Kroger cart, from the grocery list.
     krcart: function () {
@@ -954,7 +1018,7 @@
     gchk: function (el) {
       var it = HM.db.groc.filter(function (g) { return g.id === el.getAttribute('data-id'); })[0];
       if (!it) return;
-      it.chk = !it.chk; S.changed(); A.buzz('tick');
+      it.chk = !it.chk; S.bought(it, it.chk); S.changed(); A.buzz('tick');
       el.classList.toggle('done', it.chk);
       setTimeout(A.render, 450);
       return true;
@@ -1099,6 +1163,7 @@
 
   // ---------- typing ----------
   var IN = {
+    rtotal: function (el) { (V.rcptOpt || (V.rcptOpt = {})).total = el.value; },
     q: function (el) { V.q = el.value; var box = document.getElementById('results'); if (box) box.innerHTML = U.libResults(); },
     gq: function (el) { V.gq = el.value; A.render(); },
     pq: function (el) { V.padd.q = el.value; var box = document.getElementById('picklist'); if (box) box.innerHTML = U.pickList((el.value ? S.search(el.value) : HM.db.recipes).slice(0, 40), V.padd.rid); },
@@ -1184,7 +1249,7 @@
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
     root.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-hold]')) e.preventDefault(); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); } else { C.back(); C.tick(); A.render(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); A.watchSync(); } else { C.back(); C.tick(); A.render(); } });
     window.addEventListener('pagehide', A.save);
     if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { A.render(); }); } catch (e) { }
   };
@@ -1244,6 +1309,12 @@
     fetch(o.url, { method: o.method, headers: o.headers, body: o.method === 'POST' || o.method === 'PUT' ? o.body : undefined }).then(function (res) {
       return res.text().then(function (t) { KR.answer({ ok: res.ok, code: res.status, text: t }); });
     }).catch(function () { KR.answer({ ok: false, code: 0, why: 'offline' }); });
+  };
+  // Tell the phone what to check for sales while the app is closed (nothing when there is nothing to watch).
+  A.watchSync = function () {
+    if (!N || !HM.SH) return;
+    var plan = HM.SH.watchPlan();
+    A.native('watch', JSON.stringify(plan || { items: [] }));
   };
   A.start = function () {
     A.load();

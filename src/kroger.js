@@ -189,7 +189,8 @@
   KR.product = function (p) {
     var it = (p.items || [])[0] || {}, pr = it.price || {}, size = String(it.size || '').trim();
     var weight = /weight/i.test(it.soldBy || '');
-    return { id: p.productId, uri: String(p.productPageURI || ''), name: p.description || '', brand: p.brand || '', size: weight ? '1 lb' : size, regular: +pr.regular || 0, promo: +pr.promo || 0, weight: weight };
+    var al = (p.aisleLocations || [])[0] || null, aisle = al && (al.number || al.description) ? { n: String(al.number || '').trim(), d: String(al.description || '').trim() } : null;
+    return { id: p.productId, uri: String(p.productPageURI || ''), name: p.description || '', brand: p.brand || '', size: weight ? '1 lb' : size, regular: +pr.regular || 0, promo: +pr.promo || 0, weight: weight, aisle: aisle };
   };
   // The product's page on kroger.com (the Kroger app opens it, when it's installed): { id, uri, name } or a saved price { kid, kuri, what }.
   KR.link = function (x) {
@@ -200,7 +201,7 @@
     var slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'item';
     return 'https://www.kroger.com/p/' + slug + '/' + id;
   };
-  var mark = function (e, p) { e.from = 'Kroger'; e.what = p.name; e.kid = p.id || ''; e.kuri = p.uri || ''; e.sale = !!(db().set.krSale && p.promo && p.promo < p.regular); };
+  var mark = function (e, p) { e.from = 'Kroger'; e.what = p.name; e.kid = p.id || ''; e.kuri = p.uri || ''; if (p.aisle) { e.aisle = p.aisle; e.aloc = db().set.krLoc; } e.sale = !!(db().set.krSale && p.promo && p.promo < p.regular); };
   // "16 oz", "1 gal", "12 ct", "0.5 gal", "1 dozen", "1 each" as an amount the price book understands.
   KR.amount = function (size) {
     var s = String(size || '').toLowerCase().replace(/,/g, '');
@@ -344,12 +345,32 @@
         p = p || (x.pick >= 0 ? x.list[x.pick] : null);
         if (!p || !p.id) return;
         x.page = { id: p.id, uri: p.uri || '', what: p.name, at: S.day() };
+        if (p.aisle) { x.page.aisle = p.aisle; x.page.aloc = db().set.krLoc; }
         links()[x.key] = x.page;
         if (e && e.from === 'Kroger' && e.what === p.name) { e.kid = p.id; e.kuri = p.uri || ''; }
       });
       S.changed();
       step && step(run);
     }, done);
+  };
+  // Where a food sits at your store: { n: '12', d: 'Baking' } or null. Kept per store.
+  KR.aisleOf = function (name) {
+    var loc = db().set.krLoc, e = K.priceOf(name), x = links()[P.key(name)];
+    if (e && e.aisle && e.aloc === loc && !KR.doubt(name)) return e.aisle;
+    if (x && x.aisle && x.aloc === loc) return x.aisle;
+    return null;
+  };
+  // A number to sort aisles by: aisle 3 before aisle 12; named places (Produce, Deli) after, then unknown.
+  KR.aisleRank = function (a) {
+    if (!a) return 9999;
+    var m = String(a.n || a.d || '').match(/\d+/);
+    return m ? +m[0] : 900 + (String(a.d || a.n).toLowerCase().charCodeAt(0) || 0);
+  };
+  KR.aisleText = function (a) {
+    if (!a) return '';
+    var n = String(a.n || ''), d = String(a.d || '');
+    if (/^\d+$/.test(n)) return 'Aisle ' + n + (d && !/^aisle\s*\d+$/i.test(d) ? ' · ' + d.replace(/^aisle\s*\d+\s*[-:·]?\s*/i, '') : '');
+    return d || n;
   };
   KR.linkCount = function () { return Object.keys(links()).length; };
 
@@ -376,6 +397,7 @@
     var score = {}, name = {};
     var add = function (item, n) { var k = P.key(item); if (!k || S.isStaple(k)) return; score[k] = (score[k] || 0) + n; if (!name[k]) name[k] = item; };
     db().groc.forEach(function (g) { if (!g.chk) add(g.name, 3); });
+    (db().set.watch || []).forEach(function (k) { add(k, 50); });
     var start = S.weekStart();
     db().plan.forEach(function (e) {
       var r = e.rid && !e.left && e.day >= start && e.day < S.addDays(start, 14) && S.get(e.rid);

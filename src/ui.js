@@ -310,7 +310,7 @@
 
   // ---------- grocery ----------
   U.groc = function () {
-    var v = V(), groups = S.grocAisles(v.gq), all = db().groc, checked = all.filter(function (g) { return g.chk; }).length;
+    var v = V(), kr = HM.KR.hasStore() && db().set.gsort === 'kr', groups = kr ? U.krGroups(v.gq) : S.grocAisles(v.gq), all = db().groc, checked = all.filter(function (g) { return g.chk; }).length;
     var html = '<div class="scroll" data-key="groc"><header class="page-top"><h1>Grocery List</h1><div class="bar-r">' +
       '<button class="round ghost" data-act="sharegroc" aria-label="Share the list">' + ic('share') + '</button><button class="round ghost" data-act="pantry" aria-label="Pantry">' + ic('jar') + '</button></div></header>' +
       '<div class="searchrow"><label class="search">' + ic('search') + '<input data-in="gq" type="search" placeholder="Search" value="' + esc(v.gq || '') + '" autocomplete="off"></label>' +
@@ -318,6 +318,12 @@
       U.storeChips() + '<form class="addrow" data-act="grocadd"><input data-f="gadd" placeholder="Add an item, e.g. 2 lemons" autocomplete="off" enterkeyhint="done"><button class="round acc" type="submit" aria-label="Add">' + ic('plus') + '</button></form>' + U.grocTop();
     if (v.skipped && v.skipped.length) html += '<p class="hint skip">' + ic('jar') + 'Left off what you always have: ' + esc(v.skipped.slice(0, 6).join(', ')) + '. <button class="link" data-act="pantry">Pantry</button></p>';
     if (!all.length) return html + U.empty('cart', 'Nothing to buy yet', 'Add ingredients from a recipe page, or a whole week from Plan. Things you always have are left off.', '<button class="btn" data-act="tab" data-v="plan">' + ic('cal') + 'Open the meal plan</button>') + '</div>';
+    if (HM.KR.hasStore()) {
+      var noAisle = kr ? all.filter(function (g) { return !g.chk && !HM.KR.aisleOf(g.name); }).length : 0, find = v.gaisle;
+      html += '<div class="gsort">' + U.seg([['shop', 'My aisles'], ['kr', 'Kroger aisles']], kr ? 'kr' : 'shop', 'gsort') +
+        (noAisle ? '<button class="link" data-act="gfindaisle"' + (find ? ' disabled' : '') + '>' + ic('search') + (find ? 'Finding ' + find.n + ' of ' + find.items.length + '…' : 'Find aisles for ' + noAisle) + '</button>' : '') + '</div>';
+    }
+    if (all.some(function (g) { return !g.chk; })) html += '<button class="btn wide tripbtn" data-act="trip">' + ic('cart') + 'Start shopping</button>';
     groups.forEach(function (g) {
       html += '<section class="aisle"><div class="lbl"><span>' + esc(g.aisle) + '</span></div>';
       g.items.forEach(function (it) {
@@ -332,6 +338,19 @@
       html += '</section>';
     });
     return html + '<p class="hint">Press and hold an item to change it or move it to another aisle. Swipe one right for its Kroger page.</p><div class="pad"></div></div>';
+  };
+  // The list in the order of your Kroger store's aisles: [{ aisle, items }], unknown places last.
+  U.krGroups = function (filter) {
+    var by = {}, rank = {}, KR = HM.KR;
+    db().groc.forEach(function (g) {
+      if (filter && (g.name + ' ' + g.aisle).toLowerCase().indexOf(filter.toLowerCase()) < 0) return;
+      var a = KR.aisleOf(g.name), t = a ? KR.aisleText(a) : 'Not sure where yet';
+      (by[t] = by[t] || []).push(g);
+      rank[t] = a ? KR.aisleRank(a) : 99999;
+    });
+    return Object.keys(by).sort(function (x, y) { return rank[x] - rank[y] || x.localeCompare(y); }).map(function (t) {
+      return { aisle: t, items: by[t].sort(function (x, y) { return (x.chk - y.chk) || x.name.localeCompare(y.name); }) };
+    });
   };
   U.gEdit = function (it) {
     return '<div class="sh-h"><h2>' + esc(it.name) + '</h2></div><div class="sh-b"><label class="fl">Name<input class="field" data-f="gname" value="' + esc(it.name) + '"></label>' +
@@ -488,7 +507,7 @@
     var ps = db().pantry.slice().sort(function (a, b) { return (b.always - a.always) || a.name.localeCompare(b.name); });
     var row = function (p) {
       var soon = p.exp && p.exp <= S.addDays(S.day(), 4);
-      return '<div class="prow"><span class="pn"><b>' + esc(p.name) + '</b>' + (p.always ? '' : '<input class="pamt" data-in="pamt" data-id="' + p.id + '" value="' + esc(p.amt || '') + '" placeholder="How much? e.g. 2 cups" autocomplete="off">') + (p.exp ? '<small class="' + (soon ? 'warn' : '') + '">Use by ' + esc(S.dateOf(p.exp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</small>' : '') + '</span>' +
+      return '<div class="prow"><span class="pn"><b>' + esc(p.name) + '</b>' + (p.always ? '' : '<input class="pamt" data-in="pamt" data-id="' + p.id + '" value="' + esc(p.amt || '') + '" placeholder="How much? e.g. 2 cups" autocomplete="off">') + (p.got && !p.always ? '<small>Bought ' + esc(p.got === S.day() ? 'today' : S.dateOf(p.got).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</small>' : '') + (p.exp ? '<small class="' + (soon ? 'warn' : '') + '">Use by ' + esc(S.dateOf(p.exp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</small>' : '') + '</span>' +
         (p.always ? '' : '<label class="datein" aria-label="Use by">' + ic('cal') + '<input type="date" data-in="pexp" data-id="' + p.id + '" value="' + esc(p.exp || '') + '"></label>') +
         '<button class="chip sm' + (p.have || p.always ? ' on' : '') + '" data-act="phave" data-id="' + p.id + '">' + (p.always ? 'Always' : p.have ? 'Have it' : 'Out') + '</button>' +
         '<button class="x" data-act="pdel2" data-id="' + p.id + '" aria-label="Remove">' + ic('close') + '</button></div>';
@@ -522,6 +541,8 @@
       row('Read steps aloud', 'Each step is read out as you reach it, in the phone\'s own voice.', U.toggle(s.speak, 'set', ' data-k="speak"')) +
       row('Help with cooking words and tools', 'Words like sear and fold, and tools like a whisk or a Dutch oven, are underlined in steps; tap one for a short guide or a picture.', U.toggle(s.techs !== false, 'set', ' data-k="techs"')) + '</div>' +
       U.lbl('Grocery') + '<div class="card">' + link('aisles', 'list', 'Shops and aisle order', 'One or more shops, each in the order you walk it.') + link('pantry', 'jar', 'Pantry', 'Staples to leave off lists, and what you have.') +
+      row('Checked off goes in the pantry', 'What you check off the grocery list is marked as in your pantry, with the day you bought it.', U.toggle(s.chkPantry !== false, 'set', ' data-k="chkPantry"')) +
+      link('spendp', 'cart', 'Spending', 'What you paid for food, week by week.') + link('receipt', 'camera', 'Scan a receipt', 'Prices, pantry and spending from one photo.') +
       link('prices', 'cart', 'Prices', 'What you pay, for recipe and week costs.') + link('budget', 'cart', 'Weekly food budget', HM.W.budget() ? esc(HM.K.money(HM.W.budget())) + ' a week' : 'Off') +
       link('kroger', 'cart', 'Kroger prices', HM.KR.hasStore() ? 'From ' + esc(s.krLocName) : 'Look up real prices at your Kroger store.') + (HM.KR.hasStore() ? link('sales', 'bell', 'Kroger sales', s.krAlerts === false ? 'Off' : 'Checked once a day on what you cook.') : '') +
       link('krlinks', 'link', 'Get all Kroger pages', HM.KR.hasStore() ? (HM.KR.linkCount() ? HM.KR.linkCount() + ' found. Swipe a food right to open its page.' : 'Find the product page for every food you cook and buy.') : 'Swipe a food right to search Kroger for it. Set up Kroger to find exact pages.') + '</div>' +
@@ -563,6 +584,7 @@
       sec('cart', 'Costs and shops', ['Add prices in Settings, Prices, or from any grocery item. Recipes then show about what a serving costs, and the plan shows the week.', 'Shops and aisles lets you keep more than one shop, each in its own aisle order. Pick the shop at the top of the grocery list.']) +
       sec('spark', 'Your numbers and more', ['<b>Your numbers</b> shows how often you cook, your streak, most cooked and best rated, and a calendar of cooking days.', '<b>Nutrition</b> on a recipe is a rough estimate per serving from a built-in food table. It says which ingredients it could not count.', 'Plan shows favourites you <b>haven\'t had in a while</b>. Recipes show <b>more like this</b>, and tags are tappable.', 'Mark a recipe as a <b>family recipe</b> when editing it, with who it came from, its story and a photo of the card.', 'Settings, <b>Find duplicates</b> spots recipes that look like the same dish and merges them, keeping their cooks and notes.', '<b>Read steps aloud</b> (Settings, or Read in Cook Mode) reads each step in the phone\'s own voice. <b>Big timers</b> shows every timer large.']) +
       sec('book', 'New to cooking', ['<b>Beginner help</b> (on at first; Settings) shows how hard each recipe is, a <b>Before you start</b> card with tools, skills and an honest time, a tip under every step, and a <b>?</b> next to ingredients that says what it is and where to find it.', 'In Cook Mode it shows one small action at a time, what to do while something cooks, and a <b>Help</b> button in the row of tools for when something goes wrong.', '<b>Learn to cook</b> (Cook tab) is sixteen lessons, each a real recipe, from eggs to bread rolls, with six on baking: measuring, creaming, pastry, bread dough, a cake and cookies. Finish one in Cook Mode and it is ticked off. The guides cover knife cuts, measuring, heat, ingredients, food safety and a starter kitchen.']) +
+      sec('cart', 'Shopping', ['<b>Start shopping</b> on the grocery list: big rows, the screen stays on, and a running total of what is in the cart and still to get. <b>Done shopping</b> saves what you paid and clears what you got.', 'With Kroger set up, <b>Kroger aisles</b> sorts the list in the order of your store\'s aisles. <b>Find aisles</b> looks up the ones it does not know yet.', 'What you check off goes in your pantry with the day you bought it (Settings, Grocery, to turn it off).', '<b>Scan a receipt</b>: a photo of it updates your prices to what you paid, puts the food in the pantry, checks it off the list and adds the shop to <b>Spending</b>. Tap a line to fix what food it is.', 'On any price, <b>Tell me when it\'s on sale</b>: the phone checks your Kroger store once a day, even with the app closed, and tells you.']) +
       sec('cart', 'Kroger prices', ['Settings, Kroger prices: paste the two codes from a free account at developer.kroger.com, find your store by zip code, then <b>Fill in prices</b>. Each ingredient gets the best match picked for you; check them and save.', 'On a recipe, <b>What it costs</b> has a Kroger button for just that recipe. It only looks up prices; it never orders anything.', 'Prices from Kroger link to the product: tap a price on the grocery list (it has a little ↗), a product name on Sales or Find cheaper, or <b>See it at Kroger</b> on a price, and the product opens on kroger.com, or in the Kroger app if you have it.', 'Swipe a food to the right on a recipe, the grocery list or Prices to open its Kroger page. Settings, <b>Get all Kroger pages</b> finds the exact product for every food you cook and buy; a food with no page yet opens a Kroger search instead.', 'Searches use the food itself, not how it is cut or how ripe: "zest of 1 orange" looks for oranges. If a saved price came from the wrong product, Prices marks it <b>Wrong product?</b>; tap <b>Look them up again</b> to pick the right one.', 'On the grocery list, <b>Add to Kroger cart</b> puts what is still to buy into your own Kroger cart. The first time, sign in to your Kroger account; the page shows the one setting to add at developer.kroger.com first (the Cart API and a redirect address). It only fills the cart: you pay and pick pickup or delivery in the Kroger app.']) +
       sec('spark', 'Deciding what to cook', ['<b>Dinner roulette</b> (Cook tab, the Plan, or the Library in the afternoon) picks a dinner from your recipes: favorites and good ratings more often, nothing you had in the last few days, quick ones on weeknights. Choose 30 minutes or less, Easy, Use what I have or Cheap, and spin again as often as you like.', '<b>Fill the week</b> on the Plan picks dinners for every open day from today: no repeats, not the same meat or cuisine two days running, and fresh food like spinach or parmesan used in two meals so it doesn\'t go off. Tap a day to swap just that one.']) +
       sec('cart', 'Budget and the shop', ['Set a <b>weekly food budget</b> on the Plan or in Prices. The Plan shows how much of it the week\'s meals use, and Fill the week keeps under it.', 'The <b>grocery list</b> shows what it will cost, in whole packages (you can\'t buy 2 tablespoons of butter), with the price next to each item.', 'Each price keeps its <b>history</b>: the Prices page marks what went up or down, and tapping a price shows the old ones.']) +

@@ -16,10 +16,10 @@
   // ---------- the database ----------
   S.blank = function () {
     return {
-      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, krLinks: {}, sales: null, made: S.now(),
+      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, krLinks: {}, spend: [], sales: null, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
-        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, krRefresh: '', budget: 0, yearSeen: '',
+        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, krRefresh: '', gsort: 'shop', chkPantry: true, watch: [], budget: 0, yearSeen: '',
         easyKeys: [], guards: true, autoTimer: false, bakeGrams: true, alt: 0, pan: 'metal' }
     };
   };
@@ -69,6 +69,10 @@
     if (!Array.isArray(db.set.notDup)) db.set.notDup = [];
     if (!db.kit || typeof db.kit !== 'object') db.kit = {};
     if (!db.krLinks || typeof db.krLinks !== 'object' || Array.isArray(db.krLinks)) db.krLinks = {};
+    if (!Array.isArray(db.spend)) db.spend = [];
+    if (!Array.isArray(db.set.watch)) db.set.watch = [];
+    if (db.set.chkPantry == null) db.set.chkPantry = true;
+    if (!db.set.gsort) db.set.gsort = 'shop';
     if (!Array.isArray(db.set.easyKeys)) db.set.easyKeys = [];
     db.recipes = db.recipes.filter(function (r) { return r && r.id && Array.isArray(r.ings) && Array.isArray(r.steps); });
     db.recipes.forEach(function (r) {
@@ -378,6 +382,33 @@
     S.changed();
     return p;
   };
+  // Checking something off the grocery list puts it in the pantry (bought today); unchecking the same day takes it back.
+  S.bought = function (it, on) {
+    if (HM.db.set.chkPantry === false || !it) return null;
+    var k = it.key || P.key(it.name), p = HM.db.pantry.filter(function (x) { return x.key === k; })[0], today = S.day();
+    if (on) {
+      if (p) { if (!p.have) { p.have = true; p.byList = true; } p.got = today; }
+      else { p = { id: S.uid('p'), name: P.clean(it.name), key: k, always: false, have: true, exp: '', got: today, byList: true }; HM.db.pantry.push(p); }
+    } else if (p && p.byList && p.got === today && !p.always) {
+      HM.db.pantry.splice(HM.db.pantry.indexOf(p), 1);
+      p = null;
+    }
+    S.changed();
+    return p;
+  };
+  // ---------- what you spend ----------
+  // db.spend: [{ id, day, total, n, from: 'receipt' | 'trip' | 'typed', note }].
+  S.spendAdd = function (total, o) {
+    o = o || {};
+    total = Math.round((+total || 0) * 100) / 100;
+    if (!(total > 0)) return null;
+    var e = { id: S.uid('sp'), day: o.day || S.day(), total: total, n: o.n || 0, from: o.from || 'typed', note: o.note || '' };
+    HM.db.spend.push(e);
+    HM.db.spend.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+    S.changed();
+    return e;
+  };
+  S.spendIn = function (from, to) { return HM.db.spend.filter(function (e) { return e.day >= from && e.day < to; }).reduce(function (t, e) { return t + e.total; }, 0); };
   // How much of a recipe you could make from what's in the pantry: { have, need, missing: [names] }.
   S.canMake = function (r) {
     var need = 0, have = 0, missing = [];

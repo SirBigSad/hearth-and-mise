@@ -1086,3 +1086,42 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .krq button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--card); display: grid; place-items: center; color: var(--ink); }
 .krq button .i { width: 16px; height: 16px; }
 .krq b { min-width: 22px; text-align: center; }
+
+/* ---------- shopping: aisles, trip, receipt, spending, watching ---------- */
+.gsort { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.gsort .seg { flex: none; }
+.tripbtn { margin: 4px 0 10px; }
+.gtlinks { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+.triptop { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; padding: 12px; position: sticky; top: 0; z-index: 3; }
+.triptop small { display: block; color: var(--ink-2); font-size: 12.5px; }
+.triptop b { display: block; font-size: 24px; }
+.triptop b.over { color: var(--danger); }
+.triptop i { font-style: normal; color: var(--ink-3, #888); font-size: 12.5px; }
+.trip .tripi { min-height: 64px; font-size: 19px; }
+.trip .tripi .box { width: 30px; height: 30px; border-radius: 9px; }
+.trip .tp { margin-left: auto; color: var(--ink-2); font-size: 15px; }
+.tripdone { display: flex; align-items: center; gap: 10px; justify-content: center; padding: 18px; color: var(--sage); font-size: 18px; }
+.rcpt { padding: 0; }
+.rline { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
+.rline:last-child { border-bottom: 0; }
+.rline > span:nth-child(2) { flex: 1; display: grid; min-width: 0; }
+.rline small { color: var(--ink-3, #888); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rline .box { background: var(--sage); border-color: var(--sage); color: #fff; }
+.rline.off .box { background: none; border-color: var(--line-2); color: transparent; }
+.rline.off b:not(.mono) { color: var(--ink-3, #888); font-weight: 600; }
+.spendtop i { display: block; font-style: normal; color: var(--ink-3, #888); font-size: 12.5px; }
+.spendtop b.over { color: var(--danger); }
+.spendbars { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 150px; padding: 12px 12px 6px; }
+.spendbars .sb { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.spendbars .sb i { display: block; width: 100%; max-width: 28px; min-height: 2px; max-height: 80%; border-radius: 6px 6px 2px 2px; background: var(--sage); }
+.spendbars .sb i.over { background: var(--danger); }
+.spendbars .sb small { font-size: 11px; color: var(--ink-3, #888); }
+.sbline { position: absolute; left: 10px; right: 10px; border-top: 1.5px dashed var(--amber); }
+.watchrow { margin: 6px 0; }
+.watchrow > span { flex: 1; display: flex; gap: 10px; align-items: flex-start; }
+.watchrow > span > span { display: grid; }
+.watchrow small { color: var(--ink-2); font-size: 13px; }
+.gsort { margin: 4px 18px 8px; }
+.btn.tripbtn { margin: 4px 18px 10px; width: calc(100% - 36px); }
+.card.spendtop { margin: 4px 18px 12px; }
+.card.triptop { margin: 4px 18px 8px; }

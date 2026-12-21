@@ -224,6 +224,7 @@
     else html += '<small class="faint">Add prices to see what this list will cost.</small>';
     if (kr) html += '<button class="link" data-act="krcheap">' + ic('cart') + 'Find cheaper at ' + esc(db().set.krLocName.split(',')[0]) + '</button>';
     if (kr && db().groc.some(function (g) { return !g.chk; })) html += '<button class="btn primary wide krcartbtn" data-act="krcart">' + ic('cart') + 'Add to Kroger cart</button>';
+    html += '<div class="gtlinks"><button class="link" data-act="receipt">' + ic('camera') + 'Scan a receipt</button><button class="link" data-act="spendp">' + ic('spark') + 'Spending' + (db().spend.length ? ': ' + esc(K.money(HM.SH.weekSpent())) + ' this week' : '') + '</button></div>';
     return html + '</div>';
   };
 

@@ -161,7 +161,26 @@ var n = 0, errs = [], p = null;
   await tap('[data-act="krcgo"]'); await p.waitForTimeout(600); await shot('kroger-cart-added');
   if (!(await p.$('.krcdone'))) throw new Error('the cart did not say it was added');
   await tap('[data-act="krcchk"]');
-  await p.evaluate(function () { HM.APP.go({ s: 'prices' }); });
+  // Shopping: Kroger aisles, a trip, a receipt, spending, watching a price.
+  await p.evaluate(function () {
+    HM.V.stack = []; HM.V.sheet = null; HM.V.tab = 'groc';
+    ['2 lb ground beef', '3 lemons', '1 cup heavy cream', '1 bunch cilantro', 'bananas', '1 bottle molasses'].forEach(function (t) { HM.S.grocAdd(t); });
+    var ai = [['ground beef', '1', 'Meat'], ['lemon', '', 'Produce'], ['heavy cream', '22', 'Dairy'], ['banana', '', 'Produce'], ['molasses', '8', 'Baking']];
+    ai.forEach(function (a) { HM.db.krLinks[HM.P.key(a[0])] = { id: '0001111000' + a[1].padStart(3, '0'), what: 'Kroger ' + a[0], aisle: { n: a[1], d: a[1] ? 'Aisle ' + a[1] + ' - ' + a[2] : a[2] }, aloc: HM.db.set.krLoc }; });
+    HM.db.set.gsort = 'kr'; HM.APP.render();
+  });
+  await shot('grocery-kroger-aisles');
+  await tap('[data-act="trip"]'); await tap('.tripi'); await tap('.tripi:not(.done)'); await p.waitForTimeout(500); await shot('shopping-trip');
+  await tap('[data-act="tripend"]'); await shot('shopping-done-sheet'); await tap('[data-act="tripsave"]');
+  await p.evaluate(function () { HM.db.set.gsort = 'shop'; HM.APP.ACT.receipt(); HM.APP.render(); }); await shot('receipt-start');
+  await p.fill('[data-f="rtext"]', ['KRO GRND BF 80/20      5.99 F', 'SC KROGER SAVINGS      1.00-', 'LEMONS                 1.47 F', 'KRO HVY WHPG CRM       3.49 F', 'CILANTRO               0.99 F', 'TIDE PODS 42CT        13.99 T', 'BALANCE DUE           24.70'].join('\n'));
+  await tap('[data-act="rread"]'); await shot('receipt-read');
+  await tap('.rline.off'); await shot('receipt-pick'); await shut();
+  await tap('[data-act="rsave"]'); await shot('receipt-saved');
+  await p.evaluate(function () { var S = HM.S; S.spendAdd(61.2, { day: S.addDays(S.day(), -7), from: 'trip', n: 14 }); S.spendAdd(48.75, { day: S.addDays(S.day(), -14), from: 'receipt', n: 11 }); S.spendAdd(92.1, { day: S.addDays(S.day(), -21), from: 'typed', note: 'Big shop' }); HM.APP.go({ s: 'spendp' }); });
+  await shot('spending');
+  await p.evaluate(function () { HM.APP.sheet('price', { v: 'heavy cream' }); }); await tap('.watchrow .tog'); await shot('price-watch'); await shut();
+  await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); HM.APP.go({ s: 'prices' }); });
   await p.evaluate(function () { var K = HM.K, n = K.priceList()[0].name, e = K.priceSet(n, '4.29', '12 oz'); e.from = 'Kroger'; e.what = 'Archway Cookies Classic Soft Iced Molasses Cookies'; e.kid = '0001111060999'; HM.APP.render(); });
   await shot('prices-wrong-product');
   if (!(await p.$('.krdoubt'))) throw new Error('no warning for a wrong product');

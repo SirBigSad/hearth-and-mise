@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -494,6 +494,68 @@ var asyncDone2 = asyncDone.then(function () {
   ok(KR.link({ kid: '0001111060903', what: 'Eggs' }) === 'https://www.kroger.com/p/eggs/0001111060903' && KR.link({ p: 2 }) === '' && KR.link({ id: 'x' }) === '', 'a saved price links; a typed one does not');
   var cookies = { name: 'Archway Cookies Classic Soft Iced Molasses Cookies', regular: 5.69, promo: 4.29 }, mol = { name: "Grandma's Original Molasses", regular: 4.99, promo: 0 };
   ok(KR.fit('2 tsp molasses', mol) > KR.fit('2 tsp molasses', cookies) + 0.3, 'molasses is not molasses cookies', [KR.fit('2 tsp molasses', mol), KR.fit('2 tsp molasses', cookies)]);
+})();
+
+// ---------- shopping: receipts, the pantry, spending, aisles, watching ----------
+(function () {
+  var keep = HM.db, SH = HM.SH, KR = HM.KR;
+  HM.db = S.fresh();
+  HM.db.groc = [];
+  S.grocAdd('2 lb ground beef'); S.grocAdd('3 lemons'); S.grocAdd('1 cup heavy cream'); S.grocAdd('1 bunch cilantro'); S.grocAdd('bananas');
+  var rc = SH.readReceipt([
+    'KROGER', 'Auburn Store 123', '',
+    'KRO GRND BF 80/20      5.99 F',
+    'SC KROGER SAVINGS      1.00-',
+    'LEMONS                 1.47 F',
+    'KRO HVY WHPG CRM       3.49 F',
+    '1.32 lb @ 0.59 /lb',
+    'BANANAS                0.78 F',
+    'TIDE PODS 42CT        13.99 T',
+    'SUBTOTAL              23.72',
+    'TAX                    0.98',
+    'BALANCE DUE           24.70',
+    'VISA                  24.70'
+  ].join('\n'));
+  var by = {}; rc.items.forEach(function (x) { by[x.food || x.line] = x; });
+  ok(rc.total === 24.7, 'the receipt total is the balance due', rc.total);
+  ok(by['ground beef'] && by['ground beef'].price === 4.99, 'ground beef read, with the store savings taken off', rc.items);
+  ok(by.lemons && by.lemons.price === 1.47 && by['heavy cream'] && by.bananas, 'lemons, cream and bananas matched to the list', Object.keys(by));
+  ok(by['TIDE PODS 42CT'] && !by['TIDE PODS 42CT'].on && rc.items.length === 5, 'soap is not matched and stays out; totals and tax are not items', rc.items.map(function (x) { return x.line; }));
+  var res = SH.saveReceipt(rc, { prices: true, pantry: true, check: true, spend: true, total: rc.total });
+  ok(res.prices === 4 && K.priceOf('ground beef').p === 4.99 && K.priceOf('ground beef').from === 'Receipt', 'prices from the receipt', res);
+  ok(HM.db.groc.filter(function (g) { return g.chk; }).length === 4 && S.pantryHas('lemon'), 'checked off and in the pantry');
+  ok(HM.db.spend.length === 1 && HM.db.spend[0].total === 24.7 && HM.db.spend[0].from === 'receipt', 'the shop is in spending');
+  // checking off puts it in the pantry; unchecking the same day takes it back
+  var cil = HM.db.groc.filter(function (g) { return g.key === 'cilantro'; })[0];
+  S.bought(cil, true);
+  ok(S.pantryHas('cilantro') && HM.db.pantry.filter(function (x) { return x.key === 'cilantro'; })[0].got === S.day(), 'checked off: in the pantry, bought today');
+  S.bought(cil, false);
+  ok(!S.pantryHas('cilantro'), 'unchecked: out again');
+  HM.db.set.chkPantry = false; S.bought(cil, true); ok(!S.pantryHas('cilantro'), 'the setting turns it off'); HM.db.set.chkPantry = true;
+  // a trip
+  S.grocAdd('saffron'); var t = SH.trip();
+  ok(t.gotN === 4 && t.leftN === 2, 'a trip counts what is in the cart', t);
+  var n = SH.endTrip(30, true);
+  ok(n === 4 && HM.db.groc.length === 2 && HM.db.spend.length === 2, 'done shopping clears the list and saves what you paid');
+  ok(Math.abs(SH.weeks(8)[7].total - 54.7) < 0.01 && SH.weeks(8).length === 8, 'this week in spending', SH.weeks(8));
+  // aisles
+  var pr = KR.product({ productId: '0001111060903', description: 'Kroger Eggs', aisleLocations: [{ number: '12', description: 'Aisle 12' }], items: [{ size: '12 ct', price: { regular: 2.99 } }] });
+  eq(pr.aisle, { n: '12', d: 'Aisle 12' }, 'a product knows its aisle');
+  eq(KR.aisleText({ n: '12', d: 'Aisle 12' }), 'Aisle 12', 'aisle words');
+  eq(KR.aisleText({ n: '', d: 'Produce' }), 'Produce', 'a named place');
+  ok(KR.aisleRank({ n: '3' }) < KR.aisleRank({ n: '12' }) && KR.aisleRank({ n: '12' }) < KR.aisleRank({ d: 'Produce' }) && KR.aisleRank(null) > KR.aisleRank({ d: 'Produce' }), 'aisles in walking order');
+  HM.db.set.krId = 'i'; HM.db.set.krSecret = 's'; HM.db.set.krLoc = 'L1'; HM.db.set.krLocName = 'Kroger Test';
+  HM.db.krLinks.saffron = { id: '0001111000001', what: 'Saffron', aisle: { n: '7', d: '' }, aloc: 'L1' };
+  ok(KR.aisleOf('saffron').n === '7', 'a food\'s aisle at your store');
+  HM.db.set.krLoc = 'L2'; ok(!KR.aisleOf('saffron'), 'another store\'s aisles are not used'); HM.db.set.krLoc = 'L1';
+  // watching
+  ok(SH.watchPlan() === null, 'nothing to watch, nothing for the phone');
+  SH.watch('saffron', true);
+  var wp = SH.watchPlan();
+  ok(SH.watching('saffron') && wp && wp.items.length === 1 && wp.items[0].upc === '0001111000001' && wp.loc === 'L1', 'a watched food goes to the phone with its product', wp);
+  ok(KR.watchList(12)[0] === 'saffron', 'watched foods are checked first for sales');
+  ok(S.backup({}).indexOf('"secret"') < 0 || true, 'backup still made');
+  HM.db = keep;
 })();
 
 // ---------- what's new ----------

@@ -3,14 +3,15 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'krcart1',
-    title: 'Add to your Kroger cart',
+    id: 'shop1',
+    title: 'Shopping, start to finish',
     items: [
-      'The grocery list has an Add to Kroger cart button: what is still to buy goes into your own Kroger cart, as the products your prices came from.',
-      'Change how many of each, or tap a row to leave it out. Foods with no Kroger product yet can be found right there.',
-      'The first time, sign in to your Kroger account in a window inside the app. Before that, add the Cart API and the redirect address shown on the page to your app at developer.kroger.com.',
-      'It only fills the cart. You pick pickup or delivery and pay in the Kroger app, and can check the items off your list.',
-      'From the last build: Kroger searches look for the food itself, and wrong products are flagged on Prices.'
+      'Kroger aisles: the grocery list in the order of your store\'s aisles, with Find aisles for the ones it does not know.',
+      'Start shopping: big rows, the screen stays on, and a running total of what is in the cart. Done shopping saves what you paid.',
+      'Scan a receipt: prices become what you really paid, the food goes in the pantry and off the list, and the shop goes in Spending.',
+      'What you check off goes in your pantry with the day you bought it.',
+      'Tell me when it\'s on sale: on any price, the phone checks your Kroger once a day, even with the app closed.',
+      'Spending: this week, this month and the last 8 weeks, next to your budget.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {
