@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.sirbigsad.hearth/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.sirbigsad.hearth/.MainActivity
+TotalTime: 2764
+WaitTime: 2766
+Complete
