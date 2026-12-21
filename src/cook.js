@@ -131,7 +131,7 @@
   };
   // A step as single actions, when beginner help is on: the step's HTML cut at its sentences.
   C.stepHTML = function (r, n) {
-    var sc = U.scaleOf(r), h = P.stepHTML(r.steps[n].text, r.ings, sc.f, sc.sys, { id: r.id + '-' + n, label: C.shortName(r.title) + ', step ' + (n + 1) });
+    var sc = U.scaleOf(r), h = P.stepHTML(r.steps[n].text, HM.C2 ? HM.C2.ingsFor(r, r.steps[n]) : r.ings, sc.f, sc.sys, { id: r.id + '-' + n, label: C.shortName(r.title) + ', step ' + (n + 1) });
     return db().set.techs !== false ? HM.K.techWrap(h) : h;
   };
   C.parts = function (r, n) {
@@ -185,9 +185,9 @@
         '<div class="sc-row ckleft"><span class="sc-l">Leftovers to put away</span><div class="stepper dark"><button data-act="ckleft" data-d="-1" aria-label="Fewer">' + ic('minus') + '</button><b class="mono">' + (c.left || 0) + '</b><button data-act="ckleft" data-d="1" aria-label="More">' + ic('plus') + '</button></div></div>' +
         '<p class="faint small">' + (c.left ? 'Keeps about ' + HM.K.keepDays(r.title + ' ' + r.tags.join(' ') + ' ' + (r.course || '')) + ' days in the fridge. You\'ll see it on the Cook tab.' : 'Servings left over go on the Cook tab with how long they keep.') + '</p></div>';
     } else {
-      var s = r.steps[c.step], used = P.stepIngs(s.text, r.ings), checks = V().checks[r.id] || {};
+      var s = r.steps[c.step], sIngs = HM.C2 ? HM.C2.ingsFor(r, s) : r.ings, used = P.stepIngs(s.text, sIngs), checks = V().checks[r.id] || {};
       var chips = used.map(function (i) {
-        var ing = r.ings[i], sh = HM.G.show(r, ing, sc.f, sc.sys);
+        var ing = sIngs[i], sh = HM.G.show(r, ing, sc.f, sc.sys);
         return '<button class="ckchip' + (checks[ing.id] ? ' done' : '') + '" data-act="check" data-rid="' + r.id + '" data-id="' + ing.id + '">' + esc((sh.qty ? sh.qty + ' ' : '') + sh.item) + '</button>';
       }).join('');
       body = '<div class="ck-step" data-swipe="ck">' + (s.sec ? '<div class="ck-sec">' + esc(s.sec) + '</div>' : '') +
@@ -208,7 +208,7 @@
     var drawer = c.drawer ? '<div class="scrim" data-act="ckdrawer"></div><div class="ck-drawer"><div class="sh-h"><h2>Ingredients</h2><span class="mono faint">' + U.multText(sc.f) + ' · ' + (sc.sys === 'metric' ? 'Metric' : 'US') + '</span></div><div class="sh-b">' +
       r.ings.map(function (i) { return i.group != null ? '<div class="grp">' + esc(i.group) + '</div>' : U.ingRow(r, i, sc, V().checks[r.id] || {}); }).join('') + '</div></div>' : '';
     var heard = V().heard ? '<div class="heard">' + ic('mic') + esc(V().heard) + '</div>' : '';
-    return '<div class="cook cast' + (c.dim ? ' dimmed' : '') + '">' + top + '<div class="ck-mid">' + body + '</div>' + prog + tools + foot + drawer + heard + (c.ask && !c.done ? U.gateCard(r, c) : '') + (c.dim ? '<div class="dimmer" data-act="undim"></div>' : '') + '</div>';
+    return '<div class="cook cast' + (c.dim ? ' dimmed' : '') + '">' + top + '<div class="ck-mid">' + body + (!c.done && U.ckSide ? U.ckSide(r, sc) : '') + '</div>' + prog + tools + foot + drawer + heard + (c.ask && !c.done ? U.gateCard(r, c) : '') + (c.dim ? '<div class="dimmer" data-act="undim"></div>' : '') + '</div>';
   };
   // The step's words: whole, or as single actions with the one you're on lit up.
   C.textHTML = function (r, c) {
@@ -223,11 +223,18 @@
     if (!r) return;
     var note = document.querySelector('[data-f="cknote"]');
     var lesson = !r.cooked && HM.D.lessons.filter(function (l) { return l.key === r.sample; })[0];
-    S.cooked(r, { rating: c.rating, text: note ? note.value : c.note, photo: c.photo || '', serves: U.scaleOf(r).serves, taste: c.taste || [] });
-    if (c.left) HM.K.leftAdd({ rid: r.id, serves: c.left });
+    var e = { rating: c.rating, text: note ? note.value : c.note, photo: c.photo || '', serves: U.scaleOf(r).serves, taste: c.taste || [] };
+    if (r.combo) {
+      // Cooked together: each dish gets the cook in its own journal.
+      r.combo.map(S.get).filter(Boolean).forEach(function (x) { var sc = V().scale[x.id]; e.serves = sc ? sc.serves : x.serves; S.cooked(x, e); V().checks[x.id] = {}; });
+      if (c.left) HM.K.leftAdd({ name: r.title, serves: c.left });
+    } else {
+      S.cooked(r, e);
+      if (c.left) HM.K.leftAdd({ rid: r.id, serves: c.left });
+    }
     V().checks[r.id] = {};
     C.close();
-    HM.APP.toast(lesson ? 'Lesson ' + lesson.n + ' done: ' + lesson.title + '!' : 'Saved to your cook journal', 'check', lesson ? 4000 : undefined);
+    HM.APP.toast(r.combo ? 'Saved to each recipe\'s cook journal' : lesson ? 'Lesson ' + lesson.n + ' done: ' + lesson.title + '!' : 'Saved to your cook journal', 'check', lesson ? 4000 : undefined);
   };
 
   // ---------- hands-free ----------

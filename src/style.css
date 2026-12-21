@@ -1167,3 +1167,42 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .sides { margin: 10px 18px; }
 .srow .krq { flex: none; }
 .prepchips .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+/* ---------- cooking: two at once, what you have, make it, makeovers ---------- */
+.combo { margin: 14px 0 4px; }
+.havel { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; }
+.havechips { margin: 10px 0 14px; }
+.haveout { margin: 12px 0 4px; font-size: 15px; color: var(--ink-2); }
+.makes { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.mk { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); }
+.mk s { color: var(--ink-3); font-size: 13px; }
+.mk b { font-size: 15px; }
+.mk small { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.makenone { margin-top: 14px; }
+.card.mkover { margin: 10px 18px; padding: 14px; }
+.card.mkover b { display: block; margin-bottom: 8px; }
+.mkhow { font-size: 16px; line-height: 1.45; }
+.ck-side { display: none; }
+
+/* ---------- kitchen counter: phone sideways or a tablet ---------- */
+@media (orientation: landscape) and (min-width: 700px) {
+  .rcols { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 0 18px; align-items: start; }
+  .rcols .rc-a { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; border-right: 1px solid var(--line); }
+  .recipe .hero { aspect-ratio: auto; height: min(36vh, 320px); }
+  .ck-mid { flex-direction: row; }
+  .ck-step { flex: 3; }
+  .ck-side { display: block; flex: 2; max-width: 380px; overflow-y: auto; padding: 10px 14px; border-left: 1px solid var(--line); }
+  .ck-side h3 { margin: 6px 0 8px; font-size: 14px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+  .ck-side .ing { padding-left: 0; padding-right: 0; }
+  .ck-text { font-size: clamp(22px, 3.2vw, 32px); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ck-tools { padding: 2px 12px; }
+  .ck-tools .ckt { font-size: 0; gap: 0; min-height: 40px; }
+  .ck-foot .btn { min-height: 46px; font-size: 16px; }
+  .ck-foot { padding: 4px 16px calc(6px + env(safe-area-inset-bottom)); }
+  .ck-top { padding: 4px 16px 2px; min-height: 48px; }
+  .ck-step { padding-top: 4px; justify-content: flex-start; }
+}
+.makeseg .seg { display: flex; width: 100%; }
+.makeseg .seg button { flex: 1; padding: 0 4px; white-space: nowrap; }

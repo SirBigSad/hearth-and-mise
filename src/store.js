@@ -91,7 +91,7 @@
     db.v = S.VERSION;
     return db;
   };
-  S.get = function (id) { var a = HM.db.recipes; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; };
+  S.get = function (id) { var a = HM.db.recipes; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return (HM.tmp && HM.tmp[id]) || null; };
   S.col = function (id) { var a = HM.db.cols; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; };
   S.changed = function () { if (HM.APP && HM.APP.dirty) HM.APP.dirty(); };
 

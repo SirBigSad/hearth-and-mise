@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'plan', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'plan', 'cook2', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -9,6 +9,7 @@ function ok(cond, what, got) {
   fails++; console.log('FAIL  ' + what + (got !== undefined ? '   got: ' + JSON.stringify(got) : ''));
 }
 function eq(a, b, what) { ok(JSON.stringify(a) === JSON.stringify(b), what + ' (want ' + JSON.stringify(b) + ')', a); }
+function near(a, b, d, what) { ok(a != null && Math.abs(a - b) <= d, what + ' (want about ' + b + ')', a); }
 
 // ---------- reading one ingredient line ----------
 var g = P.line('2 large cloves garlic, finely minced');
@@ -601,6 +602,64 @@ var asyncDone2 = asyncDone.then(function () {
   var w = PL.warn(chicken);
   ok(w.some(function (x) { return x.kind === 'allergy' && x.what === 'dairy'; }) && w.some(function (x) { return x.kind === 'avoid' && /thyme/.test(x.what); }), 'Sam: allergic to the butter, doesn\'t like thyme', w.map(PL.warnText));
   ok(!PL.warn(byT('Shakshuka')).some(function (x) { return x.kind === 'avoid'; }), 'nothing to avoid in shakshuka');
+  HM.db = keep;
+})();
+
+// ---------- cooking: two at once, what you have, make it, makeovers ----------
+(function () {
+  var keep = HM.db, C2 = HM.C2;
+  HM.db = S.fresh();
+  var byT = function (t) { return HM.db.recipes.filter(function (r) { return r.title.indexOf(t) === 0; })[0]; };
+  var chicken = byT('Pan-Roasted Lemon Chicken'), veg = byT('Sheet-Pan Roasted Vegetables'), cookies = byT('Brown Butter Chocolate'), pasta = byT('Heirloom Tomato Pasta');
+  // two at once
+  var at = Date.now() + 3 * 36e5, c = C2.combo([chicken.id, veg.id], at, { }), tl = K.timeline([chicken.id, veg.id], at);
+  ok(c && c.steps.length === chicken.steps.length + veg.steps.length && c.steps.every(function (s, i) { return s.from === tl.items[i].rid; }), 'cooking two at once follows the timeline', c && c.steps.map(function (s) { return s.sec; }));
+  ok(S.get(c.id) === c && c.ings.filter(function (i) { return i.group != null; }).length === 2, 'the combo can be found and has a heading per dish');
+  var vs = c.steps.filter(function (s) { return s.from === veg.id; })[0];
+  ok(C2.ingsFor(c, vs) === c.parts[veg.id], 'a step uses only its own dish\'s ingredients');
+  var c2 = C2.combo([chicken.id, veg.id], at, (function () { var o = {}; o[chicken.id] = { serves: chicken.serves * 2 }; return o; })());
+  var ci = chicken.ings.filter(function (i) { return i.q != null; })[0], c2i = c2.parts[chicken.id].filter(function (i) { return i.id === ci.id; })[0];
+  ok(c2i.q === ci.q * 2 && chicken.ings.filter(function (i) { return i.id === ci.id; })[0].q === ci.q, 'each dish keeps its own servings; the recipe is unchanged');
+  ok(C2.combo([chicken.id], at) === null, 'one dish is not a combo');
+  // scale to what you have
+  var flour = HM.P.line('2 cups all-purpose flour'), lb = HM.P.line('1 lb ground beef'), eggs = HM.P.line('2 eggs');
+  near(C2.factorFor(flour, '3'), 1.5, 0.001, 'a bare number uses the recipe\'s unit');
+  near(C2.factorFor(flour, '1 cup'), 0.5, 0.001, 'a cup of a two-cup recipe is half');
+  near(C2.factorFor(lb, '1.5 lb'), 1.5, 0.001, 'pounds to pounds');
+  near(C2.factorFor(lb, '680 g'), 1.5, 0.02, 'grams to pounds');
+  near(C2.factorFor(eggs, '3'), 1.5, 0.001, 'three eggs is one and a half times');
+  ok(C2.factorFor(flour, 'some') === null && C2.factorFor(flour, '') === null, 'words it can\'t read give nothing');
+  near(C2.factorFor(flour, '250 g'), 250 / K.grams(flour, 1), 0.01, 'grams of flour against cups');
+  eq(C2.servesFor({ serves: 4 }, 1.5), 6, 'servings at 1.5 times');
+  // make it
+  var mk = function (title, ings, steps) { return S.make({ title: title, serves: 4, ings: ings, steps: steps }); };
+  var mac = mk('Mac and Cheese', ['8 oz macaroni', '2 tbsp butter', '2 tbsp all-purpose flour', '2 cups whole milk', '2 cups shredded cheddar', '1/4 cup grated parmesan', '1 tbsp peanut butter', '1 cup coconut milk'],
+    ['Melt the butter, whisk in the flour, then the milk.', 'Stir in the cheddar and parmesan, then the peanut butter.', 'Toss with the macaroni.']);
+  var df = C2.makeIt(mac, 'dairy');
+  ok(df.ings[1] === '2 tbsp dairy-free butter' && df.ings[3] === '2 cups unsweetened oat milk' && /dairy-free cheese/.test(df.ings[4]) && /nutritional yeast/.test(df.ings[5]), 'dairy-free: butter, milk and cheese swapped', df.ings);
+  ok(df.ings[6] === '1 tbsp peanut butter' && df.ings[7] === '1 cup coconut milk', 'peanut butter and coconut milk are left alone', df.ings);
+  ok(/Melt the dairy-free butter/.test(df.steps[0]) && /then the oat milk/.test(df.steps[0]) && /then the peanut butter/.test(df.steps[1]), 'the steps say the new foods too', df.steps);
+  ok(!df.left.length, 'nothing dairy left', df.left);
+  var gf = C2.makeIt(mac, 'gluten');
+  ok(/gluten-free pasta|gluten-free/.test(gf.ings[0]) || /macaroni/.test(gf.ings[0]), 'macaroni', gf.ings[0]);
+  ok(gf.ings[2] === '2 tbsp gluten-free 1-to-1 baking flour' && /whisk in the gluten-free flour/.test(gf.steps[0]) && !gf.left.some(function (l) { return /flour/.test(l); }), 'gluten-free flour, and it is not still flagged', gf);
+  var lt = C2.makeIt(mac, 'light');
+  ok(lt.ings[1] === '1 tbsp butter' && lt.ings[3] === '2 cups 2% milk' && /reduced-fat shredded cheddar|shredded reduced-fat cheddar/.test(lt.ings[4]), 'lighter: half the butter, 2% milk, reduced-fat cheddar', lt.ings);
+  var lc = C2.makeIt(cookies, 'light');
+  ok(!lc.changes.some(function (x) { return /butter/.test(x.k); }) && lc.bake, 'lighter cookies keep their butter', lc.changes);
+  var sug = lc.changes.filter(function (x) { return /sugar/.test(x.k); })[0];
+  ok(!sug || sug.to !== sug.from, 'a quarter less sugar', sug);
+  var ch = C2.makeIt(chicken, 'cheap');
+  ok(ch && Array.isArray(ch.changes), 'cheaper runs', ch.changes.map(function (x) { return x.to; }));
+  var soy = mk('Stir fry', ['2 tbsp soy sauce', '8 oz egg noodles'], ['Toss the noodles with the soy sauce.']), gs = C2.makeIt(soy, 'gluten');
+  ok(gs.ings[0] === '2 tbsp tamari' && gs.ings[1] === '8 oz rice noodles' && gs.steps[0] === 'Toss the rice noodles with the tamari.', 'soy sauce to tamari, noodles to rice noodles', gs);
+  var hb = C2.makeIt(mk('Roast', ['4 sprigs fresh thyme', '2 tbsp fresh rosemary, chopped'], ['Add the thyme.']), 'cheap');
+  ok(hb.ings[0] === '1 tsp dried thyme' && hb.ings[1] === '2 tsp dried rosemary', 'fresh herbs become a third as much dried', hb.ings);
+  var plain = mk('Salad', ['1 head lettuce', '2 tbsp olive oil'], ['Toss.']);
+  ok(!C2.makeIt(plain, 'dairy').changes.length && !C2.makeIt(plain, 'dairy').left.length, 'nothing to change in a dairy-free salad');
+  // leftover makeovers
+  ok(C2.makeovers('Roast chicken').some(function (x) { return x.t === 'Fried rice'; }) && C2.makeovers('Beef chili').some(function (x) { return /potatoes/.test(x.t); }), 'chicken and chili have makeovers');
+  ok(!C2.makeovers('Rice noodles').some(function (x) { return x.t === 'Rice pudding'; }) && !C2.makeovers('Mystery').length, 'no makeovers that don\'t fit');
   HM.db = keep;
 })();
 

@@ -367,6 +367,9 @@
       case 'budget': inner = U.budgetSheet(); break;
       case 'tripend': inner = U.tripEnd(); break;
       case 'person': inner = U.personSheet(s.id); break;
+      case 'have': inner = U.haveSheet(); break;
+      case 'makeit': inner = U.makeSheet(); break;
+      case 'mkover': inner = U.mkoverSheet(s); break;
       case 'rpick': inner = U.rpickSheet(s.i); break;
       case 'spendadd': inner = U.spendSheet(); break;
       case 'cardsh': inner = r ? U.cardSheet(r) : ''; break;
@@ -978,6 +981,21 @@
     },
     timelinr: function (el) { var r = recipeOf(el); if (!r) return; V.tl = V.tl || { ids: [], at: '' }; if (V.tl.ids.indexOf(r.id) < 0) V.tl.ids.push(r.id); V.sheet = null; A.push({ s: 'timeline' }); },
     tlpick: function () { V.tlq = ''; V.sheet = { k: 'tlpick' }; },
+    cookboth: function () {
+      var t = V.tl; if (!t || t.ids.length < 2) return;
+      var c = HM.C2.combo(t.ids, U.tlTime(t.at), V.scale); if (!c) return;
+      V.scale[c.id] = { serves: 1, sys: HM.db.set.units }; V.checks[c.id] = {}; C.open(c, 0); V.sheet = null; A.buzz('heavy');
+    },
+    have: function (el) { var r = recipeOf(el); if (!r) return; V.have = { rid: r.id, ing: '', text: '' }; var b = r.ings.filter(function (i) { return i.q != null && i.item && i.group == null; }); if (b.length) V.have.ing = b[0].id; V.sheet = { k: 'have' }; A.buzz('lift'); },
+    haveing: function (el) { V.have.ing = el.getAttribute('data-v'); V.have.text = ''; A.buzz('tick'); },
+    haveuse: function () {
+      var h = V.have, r = h && S.get(h.rid), ing = r && r.ings.filter(function (i) { return i.id === h.ing; })[0], f = ing && HM.C2.factorFor(ing, h.text); if (!f) return;
+      U.scaleOf(r); V.scale[r.id].serves = HM.C2.servesFor(r, f); V.sheet = null; A.buzz('confirm'); A.toast('Sized to your ' + ing.item + ': ' + U.multText(V.scale[r.id].serves / (r.serves || 1)), 'scale');
+    },
+    makeit: function (el) { var r = recipeOf(el); if (!r) return; V.make = { rid: r.id, goal: (V.make && V.make.goal) || 'dairy' }; V.sheet = { k: 'makeit' }; A.buzz('lift'); },
+    makeg: function (el) { V.make.goal = el.getAttribute('data-v'); A.buzz('seg'); },
+    makego: function () { var r = V.make && S.get(V.make.rid), d = r && HM.C2.draft(r, V.make.goal); if (!d) return; V.draft = d; V.sheet = null; A.push({ s: 'edit' }); A.toast('Look it over, then save your copy', 'fork'); },
+    mkover: function (el) { V.sheet = { k: 'mkover', id: el.getAttribute('data-id'), v: +el.getAttribute('data-v') }; A.buzz('lift'); },
     tladd: function (el) { V.tl.ids.push(el.getAttribute('data-id')); V.sheet = null; A.buzz('tick'); },
     tldel: function (el) { var id = el.getAttribute('data-id'); V.tl.ids = V.tl.ids.filter(function (x) { return x !== id; }); },
     tlalarm: function () {
@@ -1002,7 +1020,7 @@
     },
     leftdone: function (el) {
       var l = HM.db.left.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0], how = el.getAttribute('data-v'); if (!l) return;
-      K.leftDone(l, how); A.buzz('tick'); A.toast(how === 'freezer' ? 'Moved to the freezer' : how === 'eaten' ? 'Nice, nothing wasted' : 'Thrown away', how === 'eaten' ? 'check' : 'jar');
+      K.leftDone(l, how); if (V.sheet && V.sheet.k === 'mkover') V.sheet = null; A.buzz('tick'); A.toast(how === 'freezer' ? 'Moved to the freezer' : how === 'eaten' ? 'Nice, nothing wasted' : 'Thrown away', how === 'eaten' ? 'check' : 'jar');
     },
     // prices and shops
     prices: function () { V.prq = ''; A.push({ s: 'prices' }); },
@@ -1192,6 +1210,11 @@
     thawat: function (el) { HM.db.set.thawAt = el.value || '20:00'; S.changed(); },
     dinnerat: function (el) { HM.db.set.dinnerAt = el.value || ''; S.changed(); },
     tlguests: function (el) { if (V.tl) V.tl.guests = el.value; var b = document.querySelector('[data-act="tlgroc"]'); if (b) b.lastChild.textContent = 'Add all ' + V.tl.ids.length + ' to the grocery list' + (+el.value ? ' for ' + (+el.value) : ''); },
+    havet: function (el) {
+      var h = V.have, r = h && S.get(h.rid), ing = r && r.ings.filter(function (i) { return i.id === h.ing; })[0]; if (!ing) return;
+      h.text = el.value; var o = document.getElementById('haveout'); if (o) o.innerHTML = U.haveOut(r, ing, el.value);
+      var b = document.querySelector('[data-act="haveuse"]'); if (b) b.disabled = !HM.C2.factorFor(ing, el.value);
+    },
     pname: function (el) { if (V.pdraft) V.pdraft.name = el.value; },
     pavoid: function (el) { if (V.pdraft) V.pdraft.avoid = el.value; },
     rtotal: function (el) { (V.rcptOpt || (V.rcptOpt = {})).total = el.value; },

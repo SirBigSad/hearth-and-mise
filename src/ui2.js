@@ -126,7 +126,7 @@
       '<button class="chip" data-act="tlpick">' + ic('plus') + 'Add a dish</button></div></div>';
     if (!ids.length) return html + U.empty('clock', 'No dishes yet', 'Add two or three recipes you are making together. Today\'s plan is added for you when there is one.') + '</div>';
     var when = U.tlTime(at), tl = K.timeline(ids, when), now = Date.now();
-    html += '<div class="tlhead"><div><small>Start cooking at</small><b class="mono">' + esc(clock(tl.first)) + '</b></div><div><small>Everything ready</small><b class="mono">' + esc(clock(when)) + '</b></div></div>' + (U.bigMeal ? U.bigMeal(ids, tl) : '');
+    html += '<div class="tlhead"><div><small>Start cooking at</small><b class="mono">' + esc(clock(tl.first)) + '</b></div><div><small>Everything ready</small><b class="mono">' + esc(clock(when)) + '</b></div></div>' + (U.bigMeal ? U.bigMeal(ids, tl) : '') + (U.comboBtn ? U.comboBtn(ids) : '');
     if (tl.first < now) html += '<p class="hint warn pad-x">' + ic('info') + 'That start time has passed. Move "Ready at" later, or start now and eat a bit later.</p>';
     html += '<div class="tl">';
     var last = '';
@@ -185,6 +185,7 @@
     if (!now.length) return html + U.empty('jar', 'Nothing in the fridge', 'When you finish cooking, say how much is left and it shows here with how long it keeps.', '<button class="btn" data-act="leftadd">' + ic('plus') + 'Add leftovers</button>') + '</div>';
     if (fr.length) html += U.lbl('Fridge') + '<div class="list">' + fr.map(U.leftRow).join('') + '</div>';
     if (fz.length) html += U.lbl('Freezer') + '<div class="list">' + fz.map(U.leftRow).join('') + '</div>';
+    if (U.makeovers) html += U.makeovers(now);
     return html + '<p class="hint pad-x">Keeping times are general guides for cooked food in a fridge at 40°F (4°C) or colder. When in doubt, throw it out.</p><div class="pad"></div></div>';
   };
   U.leftSheet = function () {
@@ -348,6 +349,7 @@
     return '<div class="chips rtools"><button class="chip" data-act="mise" data-id="' + r.id + '">' + ic('list') + 'Get ready</button>' +
       (b ? '<button class="chip" data-act="baker" data-id="' + r.id + '">' + ic('scale') + 'Baker\'s %</button>' : '') +
       '<button class="chip" data-act="pansr" data-id="' + r.id + '">' + ic('grid') + 'Other pan</button>' +
+      '<button class="chip" data-act="makeit" data-id="' + r.id + '">' + ic('wand') + 'Make it…</button>' +
       '<button class="chip" data-act="timelinr" data-id="' + r.id + '">' + ic('clock') + 'Timeline</button></div>';
   };
 })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));

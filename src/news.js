@@ -3,16 +3,15 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'plan1',
-    title: 'Planning ahead',
+    id: 'cook3',
+    title: 'Cooking smarter',
     items: [
-      'Cook time worked out: when a recipe gives only prep and total time, cook time is total minus prep. The editor has a Total box that does the same.',
-      'Thaw reminders: the evening before, a notification to move the meat or fish to the fridge. Dinner time: when to start, so it is ready on time.',
-      'Prep day: the week\'s chopping, cooked rice and marinades in one list, with how long each keeps.',
-      'Big meals: the Meal timeline checks for oven and stovetop clashes, says what to make ahead, and adds everything to the list for your guests.',
-      'Goes well with: sides from your own recipes on every main dish.',
-      'People you cook for: their allergies and dislikes flagged on recipes and the meal plan.',
-      'Also new: shopping trips, Kroger aisles, receipt scanning, spending and price watching.'
+      'Cook two at once: on the Meal timeline, Cook both together gives one Cook Mode with every step in the right order, each marked with its dish.',
+      'Scale to what I have: say you have 1.5 lb of chicken or 3 eggs, and the whole recipe is sized to it.',
+      'Make it dairy-free, gluten-free, cheaper or lighter: every swap with a tip, the steps changed too, saved as your own copy.',
+      'Leftovers: ideas to turn them into something new, like fried rice, quesadillas or soup, with your own recipes that fit.',
+      'Sideways or on a tablet: ingredients beside the steps on recipes and in Cook Mode.',
+      'Also new: thaw and dinner reminders, prep day, big meal clashes, sides, people you cook for, and cook time worked out from prep and total.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

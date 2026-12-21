@@ -129,7 +129,7 @@
     var stepLines = String(d.steps || '').split(/\n\s*\n|\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (!P.clean(d.title)) { HM.APP.toast('Give it a title first', 'info'); return null; }
     var f = { title: d.title, summary: d.summary, prep: d.prep, cook: P.cookFrom(d.prep, d.cook, d.total) || d.cook, serves: d.serves, yieldUnit: P.clean(d.yieldUnit).toLowerCase(),
-      course: d.course, cuisine: P.clean(d.cuisine), tags: d.tags, ings: lines(d.ings), steps: stepLines, photo: d.photo, image: d.img,
+      course: d.course, cuisine: P.clean(d.cuisine), tags: d.tags, ings: lines(d.ings), steps: stepLines, photo: d.photo, image: d.img, forkOf: d.forkOf || '',
       family: d.famOn ? { from: P.clean(d.famFrom), story: String(d.famStory || '').trim(), card: d.famCard || '' } : null };
     var r;
     if (d.id) {
@@ -142,7 +142,7 @@
     } else {
       var src = d.src || { type: 'typed' };
       if (d.url) { src.url = d.url; if (!src.site) src.site = d.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]; }
-      var why = src.type === 'link' ? 'Imported from ' + (src.site || 'the web') : src.type === 'scan' ? 'Scanned from a photo' : 'Written';
+      var why = src.type === 'fork' && P.clean(d.why) ? P.clean(d.why) : src.type === 'link' ? 'Imported from ' + (src.site || 'the web') : src.type === 'scan' ? 'Scanned from a photo' : 'Written';
       r = S.add(S.make(f, src, why));
       if (d.notes && P.clean(d.notes)) r.notes['src'] = P.clean(d.notes);
       HM.APP.toast('Added to your library', 'check');
