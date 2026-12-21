@@ -20,7 +20,7 @@
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
         beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, krRefresh: '', gsort: 'shop', chkPantry: true, watch: [], thaw: true, thawAt: '20:00', dinnerAt: '', burners: 4, budget: 0, yearSeen: '',
-        easyKeys: [], guards: true, autoTimer: false, bakeGrams: true, alt: 0, pan: 'metal' }
+        easyKeys: [], guards: true, autoTimer: false, bakeGrams: true, alt: 0, pan: 'metal', autoBak: true, lastBak: '', bakWhere: '', bakErr: '' }
     };
   };
   // A new kitchen: the sample recipes, three smart collections and the usual pantry staples.

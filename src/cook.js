@@ -44,6 +44,7 @@
     S.changed();
     var list = db().timers.filter(function (t) { return !t.gone && !t.rang && t.left == null; }).map(function (t) { return { id: t.id, label: t.label, end: t.end }; });
     HM.APP.native('timers', JSON.stringify(list));
+    if (HM.APP.widgetSync) HM.APP.widgetSync();
   };
   // Every half second: update the numbers on screen, ring the ones that just ended.
   C.tick = function () {

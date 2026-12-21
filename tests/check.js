@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'plan', 'cook2', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'plan', 'cook2', 'home', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -660,6 +660,34 @@ var asyncDone2 = asyncDone.then(function () {
   // leftover makeovers
   ok(C2.makeovers('Roast chicken').some(function (x) { return x.t === 'Fried rice'; }) && C2.makeovers('Beef chili').some(function (x) { return /potatoes/.test(x.t); }), 'chicken and chili have makeovers');
   ok(!C2.makeovers('Rice noodles').some(function (x) { return x.t === 'Rice pudding'; }) && !C2.makeovers('Mystery').length, 'no makeovers that don\'t fit');
+  HM.db = keep;
+})();
+
+// ---------- the widget and weekly backups ----------
+(function () {
+  var keep = HM.db, H = HM.HOME;
+  HM.db = S.fresh();
+  var chicken = HM.db.recipes.filter(function (r) { return /Lemon Chicken/.test(r.title); })[0], now = Date.now(), today = S.day(now);
+  var w = H.widget(now);
+  ok(w.tonight === 'Nothing planned tonight' && typeof w.groc === 'number' && Array.isArray(w.timers), 'an empty night on the widget', w);
+  S.planAdd(today, 'Dinner', chicken.id, 4);
+  HM.db.groc = []; S.grocAdd('2 lb ground beef'); S.grocAdd('1 onion');
+  HM.db.timers = [{ id: 't1', label: 'Rice', end: now + 6e5 }, { id: 't2', label: 'Old', end: now - 5000 }, { id: 't3', label: 'Paused', left: 30000 }];
+  w = H.widget(now);
+  ok(w.tonight === chicken.title && /^About /.test(w.sub) && w.groc === 2, 'tonight\'s dinner and the list count', w);
+  ok(w.timers.length === 2 && w.timers[0].label === 'Rice' && w.timers[1].left === 30000, 'running and paused timers, not ended ones', w.timers);
+  HM.db.set.dinnerAt = '18:30';
+  ok(/^Start by \d+:\d\d pm$/.test(H.widget(now).sub), 'with a dinner time it says when to start', H.widget(now).sub);
+  eq(H.startBy(today, '18:30', 60), '5:25 pm', 'start an hour and five minutes before');
+  // backups
+  HM.db.set.lastBak = '';
+  ok(H.due(now), 'the first backup is due');
+  HM.db.set.lastBak = S.addDays(today, -3); ok(!H.due(now), 'not again after 3 days');
+  HM.db.set.lastBak = S.addDays(today, -7); ok(H.due(now), 'due again after a week');
+  HM.db.set.autoBak = false; ok(!H.due(now) && H.status() === 'Off', 'can be turned off');
+  eq(H.name('2026-12-21'), 'Hearth & Mise backup 2026-12-21.json', 'backup file name');
+  ok(/^Hearth & Mise backup [0-9-]+\.json$/.test(H.name(today)), 'the name the phone accepts');
+  var old = S.blank(); delete old.set.autoBak; S.upgrade(old); ok(old.set.autoBak === true, 'old kitchens get weekly backups on');
   HM.db = keep;
 })();
 

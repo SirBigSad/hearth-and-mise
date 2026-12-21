@@ -215,6 +215,8 @@ var n = 0, errs = [], p = null;
   await tap('[data-act="makeg"][data-v="dairy"]'); await tap('[data-act="makego"]'); await shot('make-editor');
   await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.V.draft = null; HM.K.leftAdd({ name: 'Roast chicken', serves: 3 }); HM.K.leftAdd({ name: 'Beef chili', serves: 2 }); HM.APP.go({ s: 'leftp' }); }); await scroll(400); await shot('left-makeovers');
   await tap('.mkover [data-act="mkover"]'); await shot('makeover-sheet'); await shut();
+  await p.evaluate(function () { HM.V.sheet = null; HM.V.stack = []; HM.db.set.lastBak = HM.S.addDays(HM.S.day(), -2); HM.db.set.bakWhere = 'Download/Hearth & Mise'; HM.APP.go({ s: 'settings' }); var b = document.querySelector('[data-act="bakenow"]'); if (b) b.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200); await shot('settings-backup');
+  if (!(await p.$('[data-act="bakenow"]'))) throw new Error('no weekly backup in Settings');
   await p.evaluate(function () { HM.V.sheet = null; HM.APP.render(); });
   await p.evaluate(function () { HM.V.stack = []; HM.APP.go({ s: 'prep' }); }); await shot('prep-day'); await tap('.prepi'); await scroll(500); await shot('prep-day-2');
   await p.evaluate(function () { HM.V.stack = []; HM.V.tab = 'plan'; HM.V.week = HM.S.weekStart(); HM.APP.render(); }); await scroll(300); await shot('plan-people-warning');

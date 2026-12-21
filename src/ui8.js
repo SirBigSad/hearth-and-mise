@@ -77,4 +77,11 @@
     var checks = V().checks[r.id] || {};
     return '<aside class="ck-side"><h3>Ingredients</h3>' + r.ings.map(function (i) { return i.group != null ? '<div class="grp">' + esc(i.group) + '</div>' : U.ingRow(r, i, sc, checks); }).join('') + '</aside>';
   };
+
+  // ---------- weekly backup (Settings) ----------
+  U.bakSettings = function () {
+    var s = db().set;
+    return '<div class="srow"><span><b>Weekly backup to the phone</b><small>' + esc(HM.HOME.status()) + '</small></span>' + U.toggle(s.autoBak !== false, 'set', ' data-k="autoBak"') + '</div>' +
+      (s.autoBak !== false ? '<button class="srow link-row" data-act="bakenow">' + ic('download') + '<span><b>Back up now</b><small>Into Download/Hearth &amp; Mise, where Files can see it.</small></span>' + ic('next') + '</button>' : '');
+  };
 })(typeof window !== 'undefined' ? (window.HM = window.HM || {}) : (global.HM = global.HM || {}));

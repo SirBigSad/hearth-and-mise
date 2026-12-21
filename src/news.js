@@ -3,15 +3,12 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'cook3',
-    title: 'Cooking smarter',
+    id: 'home4',
+    title: 'On your home screen',
     items: [
-      'Cook two at once: on the Meal timeline, Cook both together gives one Cook Mode with every step in the right order, each marked with its dish.',
-      'Scale to what I have: say you have 1.5 lb of chicken or 3 eggs, and the whole recipe is sized to it.',
-      'Make it dairy-free, gluten-free, cheaper or lighter: every swap with a tip, the steps changed too, saved as your own copy.',
-      'Leftovers: ideas to turn them into something new, like fried rice, quesadillas or soup, with your own recipes that fit.',
-      'Sideways or on a tablet: ingredients beside the steps on recipes and in Cook Mode.',
-      'Also new: thaw and dinner reminders, prep day, big meal clashes, sides, people you cook for, and cook time worked out from prep and total.'
+      'A home screen widget: tonight\'s dinner and when to start, the grocery list count, a running timer counting down, and leftovers to eat soon. Long-press the home screen, Widgets, Hearth & Mise.',
+      'Weekly backups: once a week everything, photos included, is saved to Download/Hearth & Mise on your phone. The newest 4 are kept. Settings, Your recipes.',
+      'Also new: cook two recipes at once, scale to what you have, make a recipe dairy-free, gluten-free, cheaper or lighter, leftover makeovers, and a sideways layout.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

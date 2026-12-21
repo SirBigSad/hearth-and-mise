@@ -139,6 +139,7 @@ public class Timers extends BroadcastReceiver {
             for (int i = 0; i < l.length(); i++) { JSONObject t = l.optJSONObject(i); if (t != null && !t.optString("id").equals(id)) keep.put(t); }
             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("list", keep.toString()).apply();
         }
+        HomeWidget.refresh(c);
         if (nm == null) return;
         int n = idOf(id);
         nm.cancel(n);

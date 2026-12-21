@@ -87,6 +87,8 @@ public class MainActivity extends Activity {
     private final Map<String, String> answers = new HashMap<>();
     /** Text or a link shared to the app from another app, until the page takes it. */
     private volatile String shared;
+    /** What a tap on the home screen widget asked to open: plan, groc or timers. */
+    private volatile String opened;
     /** A file on its way out, until the picker answers. Also kept in the cache folder in case Android closes the app. */
     private volatile byte[] outgoing;
     /** What the photo being taken or picked is for (draft, scan, journal, cook). */
@@ -104,7 +106,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         catchCrashes();
         super.onCreate(b);
-        if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) takeShare(getIntent());
+        if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) { takeShare(getIntent()); takeOpen(getIntent()); }
         if (b != null) photoFor = b.getString("photoFor", "");
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -200,6 +202,64 @@ public class MainActivity extends Activity {
         super.onNewIntent(i);
         setIntent(i);
         if (takeShare(i)) tell("shared", null);
+        if (takeOpen(i)) tell("opened", null);
+    }
+
+    private boolean takeOpen(Intent i) {
+        String o = i == null ? null : i.getStringExtra(HomeWidget.OPEN);
+        if (o == null || o.isEmpty()) return false;
+        opened = o;
+        i.removeExtra(HomeWidget.OPEN);
+        return true;
+    }
+
+    /** The weekly backup: into Download/Hearth & Mise (where the Files app can see it), keeping the newest few. */
+    private void backup(String name, String text, int keep) {
+        new Thread(() -> {
+            try {
+                byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+                String where;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    String dir = android.os.Environment.DIRECTORY_DOWNLOADS + "/Hearth & Mise/";
+                    Uri col = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                    android.content.ContentResolver cr = getContentResolver();
+                    // Today's again: replace it.
+                    cr.delete(col, MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?", new String[]{name, dir});
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, dir);
+                    cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    Uri u = cr.insert(col, cv);
+                    if (u == null) throw new Exception("no room in Downloads");
+                    try (OutputStream o = cr.openOutputStream(u)) { if (o == null) throw new Exception("could not write"); o.write(bytes); }
+                    cv.clear(); cv.put(MediaStore.MediaColumns.IS_PENDING, 0); cr.update(u, cv, null, null);
+                    // Only the newest few.
+                    ArrayList<Long> old = new ArrayList<>();
+                    try (android.database.Cursor q = cr.query(col, new String[]{MediaStore.MediaColumns._ID},
+                            MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
+                            new String[]{dir, "Hearth & Mise backup %"}, MediaStore.MediaColumns.DISPLAY_NAME + " DESC")) {
+                        int k = 0;
+                        while (q != null && q.moveToNext()) { if (++k > keep) old.add(q.getLong(0)); }
+                    }
+                    for (Long id : old) cr.delete(android.content.ContentUris.withAppendedId(col, id), null, null);
+                    where = "Download/Hearth & Mise";
+                } else {
+                    File dir = new File(getExternalFilesDir(null), "Backups");
+                    if (!dir.exists() && !dir.mkdirs()) throw new Exception("could not make the folder");
+                    if (!write(new File(dir, name), null, bytes)) throw new Exception("could not write");
+                    File[] fs = dir.listFiles((d, n) -> n.startsWith("Hearth & Mise backup "));
+                    if (fs != null && fs.length > keep) {
+                        java.util.Arrays.sort(fs, (a, b) -> b.getName().compareTo(a.getName()));
+                        for (int i = keep; i < fs.length; i++) fs[i].delete();
+                    }
+                    where = "Android/data/com.sirbigsad.hearth/files/Backups";
+                }
+                tell("autobak", json("ok", true, "where", where));
+            } catch (Throwable e) {
+                tell("autobak", json("ok", false, "why", e.getMessage() == null ? "the phone said no" : e.getMessage()));
+            }
+        }).start();
     }
 
     private boolean takeShare(Intent i) {
@@ -883,6 +943,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void watch(String json) { Reminders.setWatch(MainActivity.this, json); }
 
         @JavascriptInterface public void remind(String json) { Reminders.setPlan(MainActivity.this, json); }
+
+        @JavascriptInterface public void widget(String json) { HomeWidget.set(MainActivity.this, json); }
+
+        @JavascriptInterface public String takeOpen() { String o = opened; opened = null; return o == null ? "" : o; }
+
+        @JavascriptInterface public void autoBackup(String name, String text, String keep) {
+            if (name == null || !name.matches("Hearth & Mise backup [0-9-]+\\.json") || text == null) { tell("autobak", json("ok", false, "why", "bad name")); return; }
+            int k; try { k = Math.max(1, Integer.parseInt(keep)); } catch (Exception e) { k = 4; }
+            backup(name, text, k);
+        }
 
         @JavascriptInterface public void krSignIn(String url, String redirect) {
             if (url != null && url.startsWith("https://api.kroger.com/") && redirect != null && redirect.startsWith("http")) runOnUiThread(() -> openKrSignIn(url, redirect));

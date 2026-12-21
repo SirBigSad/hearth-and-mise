@@ -180,6 +180,13 @@
       if (V.draft && V.draft.img === d.url) { V.draft.photo = d.id; A.render(); }
       else HM.db.recipes.forEach(function (r) { if (r.img === d.url && !r.photo) { r.photo = d.id; S.changed(); } });
     },
+    autobak: function (d) {
+      var s = HM.db.set;
+      if (d && d.ok) { s.lastBak = S.day(); s.bakWhere = d.where || ''; s.bakErr = ''; if (V.bakAsk) A.toast('Backed up to ' + (d.where || 'the phone'), 'check'); }
+      else { s.bakErr = (d && d.why) || 'the phone said no'; if (V.bakAsk) A.toast('Could not back up: ' + s.bakErr, 'info'); }
+      V.bakAsk = false; S.changed(); A.save(); A.render();
+    },
+    opened: function () { A.takeOpen(); },
     saved: function (d) { A.toast(d === 'saved' ? 'Saved' : d === 'cancel' ? 'Not saved' : 'Could not save the file', d === 'saved' ? 'check' : 'info'); },
     file: function (text) {
       if (!text) return A.toast('Could not open that file', 'info');
@@ -1163,6 +1170,7 @@
     nosamples: function () { V.sheet = { k: 'confirm', title: 'Remove the sample recipes?', text: 'The ' + HM.db.recipes.filter(function (r) { return r.sample; }).length + ' recipes that came with the app go (lessons put theirs back when you start them). Your own recipes stay. You can add them back here.', ok: 'Remove', yes: 'nosamples2', danger: true }; },
     nosamples2: function () { HM.db.recipes.filter(function (r) { return r.sample; }).forEach(S.remove); V.sheet = null; A.toast('Sample recipes removed', 'trash'); },
     samples: function () { var n = addSamples(); A.toast('Added ' + n + ' sample recipes', 'check'); },
+    bakenow: function () { if (!N) { A.toast('Backups to a folder work in the phone app. Use Save a backup here.', 'info'); return true; } V.bakAsk = true; A.autoBackup(true); A.toast('Backing up…', 'download', 3000); return true; },
     exp_json: function () {
       var photos = {};
       photosUsed().forEach(function (id) { var b = A.photoB64(id); if (b) photos[id] = b; });
@@ -1303,7 +1311,7 @@
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
     root.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-hold]')) e.preventDefault(); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); A.watchSync(); A.remindSync(); } else { C.back(); C.tick(); A.render(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); A.watchSync(); A.remindSync(); A.widgetSync(); } else { C.back(); C.tick(); A.render(); } });
     window.addEventListener('pagehide', A.save);
     if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { A.render(); }); } catch (e) { }
   };
@@ -1370,6 +1378,27 @@
     if (!N || !HM.PL) return;
     try { A.native('remind', JSON.stringify(HM.PL.reminders(Date.now(), 8))); } catch (e) { }
   };
+  // The home screen widget: tonight's dinner, the grocery count, running timers.
+  A.widgetSync = function () {
+    if (!N || !HM.HOME) return;
+    try { A.native('widget', JSON.stringify(HM.HOME.widget(Date.now()))); } catch (e) { }
+  };
+  // The weekly backup into Download/Hearth & Mise. The phone keeps the last few and answers 'autobak'.
+  A.autoBackup = function (force) {
+    if (!N || !HM.HOME || (!force && !HM.HOME.due(Date.now()))) return;
+    var photos = {};
+    photosUsed().forEach(function (id) { var b = A.photoB64(id); if (b) photos[id] = b; });
+    A.native('autoBackup', HM.HOME.name(S.day()), S.backup(photos), String(HM.HOME.KEEP));
+  };
+  // A tap on the widget: what to open.
+  A.takeOpen = function () {
+    var o = N ? A.native('takeOpen') : '';
+    if (!o) return;
+    V.stack = []; V.sheet = null;
+    if (o === 'groc' || o === 'plan' || o === 'cook') V.tab = o;
+    else if (o === 'timers') { V.tab = 'cook'; V.sheet = { k: 'timers' }; }
+    A.render();
+  };
   A.watchSync = function () {
     if (!N || !HM.SH) return;
     var plan = HM.SH.watchPlan();
@@ -1384,6 +1413,9 @@
     setInterval(C.idle, 10000);
     C.sync();
     A.takeShared();
+    A.takeOpen();
+    A.widgetSync();
+    setTimeout(function () { A.autoBackup(false); }, 6000);
     // Sales at your Kroger, once a day, quietly. A card shows on the Library when something is on sale.
     setTimeout(function () { if (KR.hasStore()) KR.checkSales(false, function (s) { if (s && s.items.length && s.seen !== s.at && !V.stack.length && !V.cook) A.render(); }); }, 4000);
   };
