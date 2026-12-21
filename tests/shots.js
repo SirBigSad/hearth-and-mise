@@ -180,6 +180,24 @@ var n = 0, errs = [], p = null;
   await p.evaluate(function () { var S = HM.S; S.spendAdd(61.2, { day: S.addDays(S.day(), -7), from: 'trip', n: 14 }); S.spendAdd(48.75, { day: S.addDays(S.day(), -14), from: 'receipt', n: 11 }); S.spendAdd(92.1, { day: S.addDays(S.day(), -21), from: 'typed', note: 'Big shop' }); HM.APP.go({ s: 'spendp' }); });
   await shot('spending');
   await p.evaluate(function () { HM.APP.sheet('price', { v: 'heavy cream' }); }); await tap('.watchrow .tog'); await shot('price-watch'); await shut();
+  // Planning: people, the prep day, a big meal, sides, reminders in Settings.
+  await p.evaluate(function () {
+    var S = HM.S, rs = HM.db.recipes, byT = function (t) { return rs.filter(function (r) { return r.title.indexOf(t) === 0; })[0]; };
+    HM.V.stack = []; HM.V.sheet = null;
+    var d = S.day();
+    [[1, 'Pan-Roasted Lemon Chicken'], [2, 'Weeknight Beef Tacos'], [3, 'White Bean'], [4, 'Chicken & Veggie Stir-Fry']].forEach(function (x) { var r = byT(x[1]); if (r) S.planAdd(S.addDays(d, x[0]), 'Dinner', r.id, 4); });
+    HM.APP.go({ s: 'people' });
+  });
+  await tap('[data-act="person"]'); await p.fill('[data-in="pname"]', 'Sam'); await tap('[data-act="pall"][data-v="dairy"]'); await p.fill('[data-in="pavoid"]', 'mushrooms, thyme'); await shot('person-sheet');
+  await tap('[data-act="psave2"]'); await shot('people');
+  await p.evaluate(function () { HM.V.stack = []; var r = HM.db.recipes.filter(function (r) { return r.title.indexOf('Pan-Roasted Lemon Chicken') === 0; })[0]; HM.APP.go({ s: 'recipe', id: r.id }); });
+  await shot('recipe-people-warning');
+  await p.evaluate(function () { var s = document.querySelector('.sides'); if (s) s.scrollIntoView(); }); await p.waitForTimeout(200); await shot('recipe-sides');
+  await tap('.sides [data-act="tlwith"]'); await p.evaluate(function () { var rs = HM.db.recipes, c = rs.filter(function (r) { return /Cookies/.test(r.title); })[0]; HM.V.tl.ids.push(c.id); HM.V.tl.at = '18:30'; HM.APP.render(); });
+  await shot('big-meal'); await scroll(400); await shot('big-meal-2');
+  await p.evaluate(function () { HM.V.stack = []; HM.APP.go({ s: 'prep' }); }); await shot('prep-day'); await tap('.prepi'); await scroll(500); await shot('prep-day-2');
+  await p.evaluate(function () { HM.V.stack = []; HM.V.tab = 'plan'; HM.V.week = HM.S.weekStart(); HM.APP.render(); }); await scroll(300); await shot('plan-people-warning');
+  await p.evaluate(function () { HM.db.set.dinnerAt = '18:30'; HM.V.stack = []; HM.APP.go({ s: 'settings' }); var l = [].filter.call(document.querySelectorAll('.lbl'), function (x) { return /Planning/.test(x.textContent); })[0]; if (l) l.scrollIntoView(); }); await p.waitForTimeout(200); await shot('settings-planning');
   await p.evaluate(function () { HM.V.stack = []; HM.V.sheet = null; HM.APP.render(); HM.APP.go({ s: 'prices' }); });
   await p.evaluate(function () { var K = HM.K, n = K.priceList()[0].name, e = K.priceSet(n, '4.29', '12 oz'); e.from = 'Kroger'; e.what = 'Archway Cookies Classic Soft Iced Molasses Cookies'; e.kid = '0001111060999'; HM.APP.render(); });
   await shot('prices-wrong-product');

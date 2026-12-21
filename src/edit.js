@@ -32,7 +32,7 @@
       else lines.push(s);
     });
     var tags = (x.keywords || []).filter(function (k) { return k.length < 24; }).slice(0, 6);
-    return { id: '', title: x.title || '', summary: x.summary || '', prep: x.prep || '', cook: x.cook != null ? x.cook : (x.total || ''), serves: x.serves || 4,
+    return { id: '', title: x.title || '', summary: x.summary || '', prep: x.prep || '', cook: P.cookFrom(x.prep, x.cook, x.total) || '', serves: x.serves || 4,
       yieldUnit: x.yieldUnit || '', course: D.courses.indexOf(x.course) >= 0 ? x.course : '', cuisine: x.cuisine || '', tags: tags,
       ings: (x.ings || []).join('\n'), steps: lines.join('\n\n'), url: x.url || '', photo: x.photo || '', img: x.image || '', src: src, why: '',
       notes: (x.notes || []).join('\n') };
@@ -76,9 +76,11 @@
       (d.photo || d.img ? '<button class="btn sm ghost" data-act="photodel">Remove</button>' : '') + '</div></div>';
     html += '<label class="fl">Title<input class="field big" data-f="title" value="' + esc(d.title) + '" placeholder="e.g. Braised Short Ribs"></label>' +
       '<label class="fl">Description<textarea class="field" data-f="summary" rows="2" placeholder="A line about it (optional)">' + esc(d.summary) + '</textarea></label>' +
-      '<div class="fl4"><label class="fl">Prep min<input class="field num" data-f="prep" type="number" inputmode="numeric" value="' + esc(d.prep) + '"></label>' +
-      '<label class="fl">Cook min<input class="field num" data-f="cook" type="number" inputmode="numeric" value="' + esc(d.cook) + '"></label>' +
-      '<label class="fl">Serves<input class="field num" data-f="serves" type="number" inputmode="numeric" value="' + esc(d.serves) + '"></label>' +
+      '<div class="fl4 fl3"><label class="fl">Prep min<input class="field num" data-f="prep" type="number" inputmode="numeric" value="' + esc(d.prep) + '"></label>' +
+      '<label class="fl">Cook min<input class="field num" data-f="cook" type="number" inputmode="numeric" value="' + esc(d.cook) + '" placeholder="' + (+d.total > +d.prep ? esc(String(d.total - (+d.prep || 0))) : '') + '"></label>' +
+      '<label class="fl">Total min<input class="field num" data-f="total" type="number" inputmode="numeric" value="' + esc(d.total || '') + '" placeholder="' + ((+d.prep || 0) + (+d.cook || 0) || '') + '"></label></div>' +
+      '<p class="hint fl3h">Only know the total? Type it with the prep time and the cook time works itself out.</p>' +
+      '<div class="fl4 fl2"><label class="fl">Serves<input class="field num" data-f="serves" type="number" inputmode="numeric" value="' + esc(d.serves) + '"></label>' +
       '<label class="fl">Makes<input class="field" data-f="yieldUnit" value="' + esc(d.yieldUnit) + '" placeholder="servings"></label></div>';
     html += '<div class="lbl"><span>Ingredients</span></div><textarea class="field mono-ish" data-f="ings" data-in="ingprev" rows="9" placeholder="For the sauce:&#10;2 tbsp olive oil&#10;2 large cloves garlic, finely minced&#10;1 can (28 oz) crushed tomatoes">' + esc(d.ings) + '</textarea>' +
       '<div id="ingprev">' + E.preview(d.ings) + '</div>';
@@ -116,8 +118,7 @@
     if (t.serves) d.serves = t.serves;
     if (t.yieldUnit) d.yieldUnit = t.yieldUnit;
     if (t.prep != null && !d.prep) d.prep = t.prep;
-    if (t.cook != null && !d.cook) d.cook = t.cook;
-    if (t.total != null && !d.cook && !d.prep) d.cook = t.total;
+    if (!d.cook) d.cook = P.cookFrom(d.prep, t.cook, t.total) || '';
     if (t.notes.length) d.notes = t.notes.join('\n');
     d.paste = false;
     HM.APP.toast('Filled in ' + t.ings.length + ' ingredients and ' + t.steps.length + ' steps', 'check');
@@ -127,7 +128,7 @@
     var d = V().draft, lines = function (s) { return String(s || '').split('\n'); };
     var stepLines = String(d.steps || '').split(/\n\s*\n|\n/).map(function (s) { return s.trim(); }).filter(Boolean);
     if (!P.clean(d.title)) { HM.APP.toast('Give it a title first', 'info'); return null; }
-    var f = { title: d.title, summary: d.summary, prep: d.prep, cook: d.cook, serves: d.serves, yieldUnit: P.clean(d.yieldUnit).toLowerCase(),
+    var f = { title: d.title, summary: d.summary, prep: d.prep, cook: P.cookFrom(d.prep, d.cook, d.total) || d.cook, serves: d.serves, yieldUnit: P.clean(d.yieldUnit).toLowerCase(),
       course: d.course, cuisine: P.clean(d.cuisine), tags: d.tags, ings: lines(d.ings), steps: stepLines, photo: d.photo, image: d.img,
       family: d.famOn ? { from: P.clean(d.famFrom), story: String(d.famStory || '').trim(), card: d.famCard || '' } : null };
     var r;
@@ -188,7 +189,7 @@
       HM.APP.toast('Could not read a recipe in that photo. Try closer, flatter and brighter.', 'info', 5000);
       return;
     }
-    var d = E.draftFrom({ title: t.title, summary: t.summary, ings: t.ings, steps: t.steps, serves: t.serves, prep: t.prep, cook: t.cook, notes: t.notes }, { type: 'scan', scan: photo });
+    var d = E.draftFrom({ title: t.title, summary: t.summary, ings: t.ings, steps: t.steps, serves: t.serves, prep: t.prep, cook: t.cook, total: t.total, notes: t.notes }, { type: 'scan', scan: photo });
     d.pasteText = text;
     V().draft = d;
     HM.APP.push({ s: 'edit' });

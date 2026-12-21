@@ -1,7 +1,7 @@
 // The logic checks: reading ingredient lines, scaling, units, timers, the grocery list, reading recipe pages,
 // versions, collections, the plan, exports and opening old or broken saves. Runs in node, no browser. CI runs it.
 'use strict';
-['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
+['data', 'data2', 'data3', 'data4', 'data5', 'data6', 'parse', 'store', 'kitchen', 'learn', 'kroger', 'week', 'shop', 'plan', 'guard', 'art', 'news'].forEach(function (f) { require('../src/' + f + '.js'); });
 var HM = global.HM, P = HM.P, S = HM.S;
 var fails = 0, passes = 0;
 function ok(cond, what, got) {
@@ -556,6 +556,59 @@ var asyncDone2 = asyncDone.then(function () {
   ok(KR.watchList(12)[0] === 'saffron', 'watched foods are checked first for sales');
   ok(S.backup({}).indexOf('"secret"') < 0 || true, 'backup still made');
   HM.db = keep;
+})();
+
+// ---------- planning: reminders, prep day, big meal, sides, people ----------
+(function () {
+  var keep = HM.db, PL = HM.PL;
+  HM.db = S.fresh();
+  var byT = function (t) { return HM.db.recipes.filter(function (r) { return r.title.indexOf(t) === 0; })[0]; };
+  var chicken = byT('Pan-Roasted Lemon Chicken'), pasta = byT('Heirloom Tomato Pasta'), soup = byT('White Bean'), cookies = byT('Brown Butter Chocolate');
+  ok(PL.thawFoods(chicken).some(function (f) { return /chicken/.test(f); }) && !PL.thawFoods(pasta).length && !PL.thawFoods(soup).some(function (f) { return /stock|broth/.test(f); }), 'chicken needs thawing; pasta and stock do not', [PL.thawFoods(chicken), PL.thawFoods(soup)]);
+  var today = S.day(), tom = S.addDays(today, 1), now = S.dateOf(today).getTime() + 9 * 3600e3;
+  S.planAdd(tom, 'Dinner', chicken.id, 4);
+  S.planAdd(S.addDays(today, 2), 'Dinner', pasta.id, 4);
+  var rs = PL.reminders(now, 8);
+  ok(rs.length === 1 && /^Thaw/.test(rs[0].title) && new Date(rs[0].at).getHours() === 20 && S.day(rs[0].at) === today, 'a thaw reminder at 8 pm the night before', rs);
+  HM.db.set.dinnerAt = '18:30';
+  rs = PL.reminders(now, 8);
+  var din = rs.filter(function (x) { return /^Tonight/.test(x.title); });
+  ok(din.length === 2 && new Date(din[0].at).getHours() < 18 && /to eat at 6:30 pm/.test(din[0].text), 'a dinner reminder in time to eat at 6:30', din);
+  HM.db.set.thaw = false; ok(!PL.reminders(now, 8).some(function (x) { return /^Thaw/.test(x.title); }), 'thaw reminders can be turned off'); HM.db.set.thaw = true;
+  // prep day
+  S.planAdd(S.addDays(today, 3), 'Dinner', soup.id, 4);
+  var pr = PL.prep(today, 7);
+  ok(pr.recipes.length === 3 && pr.tasks.length > 0, 'prep day finds the week', pr.tasks.map(function (t) { return t.title; }));
+  var onion = pr.tasks.filter(function (t) { return /onion/.test(t.food); })[0];
+  ok(!onion || (onion.keeps === 4 && /^(Chop|Dice|Slice|Mince)/.test(onion.title)), 'cut onions keep 4 days', onion);
+  ok(PL.keeps('basil') === 1 && PL.keeps('carrots') === 5 && PL.keeps('saffron') === 3, 'how long cut food keeps');
+  // big meal
+  var tl = { items: [
+    { rid: chicken.id, at: 0, mins: 40, text: 'Roast in a 425°F oven for 35 minutes.' },
+    { rid: cookies.id, at: 10 * 60000, mins: 12, text: 'Bake at 350°F for 11 minutes.' },
+    { rid: pasta.id, at: 0, mins: 10, text: 'Boil the pasta in a large pot.' }, { rid: soup.id, at: 0, mins: 10, text: 'Simmer the soup.' }] };
+  var cl = PL.clashes(tl, 4);
+  ok(cl.length === 1 && cl[0].kind === 'oven' && /425°F/.test(cl[0].text) && /350°F/.test(cl[0].text), 'two oven heats at once is a clash', cl);
+  ok(PL.clashes(tl, 1).some(function (c) { return c.kind === 'stove'; }), 'too few burners is a clash');
+  ok(/day before/.test(PL.ahead(cookies)) && /next day|ahead/.test(PL.ahead(soup)) && !PL.ahead(chicken), 'what can be made ahead', [PL.ahead(cookies), PL.ahead(soup)]);
+  // sides
+  var side = S.add ? null : null;
+  var veg = byT('Sheet-Pan Roasted Vegetables');
+  ok(veg && PL.isSide(veg) && !PL.isSide(chicken), 'roasted vegetables are a side; chicken is not', veg && veg.course);
+  ok(PL.sides(chicken, 3).some(function (x) { return x.r === veg; }), 'chicken gets roasted vegetables as a side', PL.sides(chicken, 3).map(function (x) { return x.r.title; }));
+  // people
+  HM.db.people = [{ id: 'u1', name: 'Sam', allergy: ['dairy'], avoid: ['mushrooms', 'thyme'] }];
+  var w = PL.warn(chicken);
+  ok(w.some(function (x) { return x.kind === 'allergy' && x.what === 'dairy'; }) && w.some(function (x) { return x.kind === 'avoid' && /thyme/.test(x.what); }), 'Sam: allergic to the butter, doesn\'t like thyme', w.map(PL.warnText));
+  ok(!PL.warn(byT('Shakshuka')).some(function (x) { return x.kind === 'avoid'; }), 'nothing to avoid in shakshuka');
+  HM.db = keep;
+})();
+
+// ---------- cook time from prep and total ----------
+ok(P.cookFrom(15, null, 45) === 30 && P.cookFrom(15, 0, 45) === 30 && P.cookFrom(null, null, 40) === 40 && P.cookFrom(10, 25, 60) === 25 && P.cookFrom(20, null, 20) === null && P.cookFrom(null, null, null) === null, 'cook time is total minus prep when only those are given');
+(function () {
+  var t = P.text ? P.text('Easy Bread\nPrep time: 20 minutes\nTotal time: 1 hour 20 minutes\nIngredients\n2 cups flour\nInstructions\nMix and bake.') : null;
+  if (t) ok(t.prep === 20 && t.total === 80 && P.cookFrom(t.prep, t.cook, t.total) === 60, 'a pasted recipe with prep and total gets an hour of cook time', t);
 })();
 
 // ---------- what's new ----------

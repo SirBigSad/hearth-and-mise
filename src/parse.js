@@ -573,6 +573,13 @@
   };
   P.stripTags = function (s) { return P.clean(P.ent(String(s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' '))); };
   // ISO 8601 durations from recipe data: "PT1H30M" -> 90.
+  // Cook time when a recipe gives only prep and total: total minus prep. Zero or missing cook time counts as not given.
+  P.cookFrom = function (prep, cook, total) {
+    prep = +prep || 0; cook = +cook || 0; total = +total || 0;
+    if (cook > 0) return cook;
+    if (total > 0 && total > prep) return total - prep;
+    return null;
+  };
   P.iso = function (s) {
     if (!s) return null;
     if (typeof s === 'number') return s;
@@ -621,8 +628,7 @@
     var steps = stepsOf(o.recipeInstructions), lines = [], sec = '';
     steps.forEach(function (s) { sec = s.sec || ''; lines.push(sec ? { text: s.text, sec: sec } : s.text); });
     var prep = P.iso(o.prepTime), cook = P.iso(o.cookTime), total = P.iso(o.totalTime);
-    if (total && prep != null && cook == null) cook = Math.max(0, total - prep);
-    if (total && prep == null && cook == null) cook = total;
+    cook = P.cookFrom(prep, cook, total) != null ? P.cookFrom(prep, cook, total) : cook;
     var author = o.author ? (Array.isArray(o.author) ? o.author[0] : o.author) : null;
     var cat = textOf(o.recipeCategory), cuisine = textOf(o.recipeCuisine), kw = typeof o.keywords === 'string' ? o.keywords.split(',') : Array.isArray(o.keywords) ? o.keywords : [];
     var site = '';

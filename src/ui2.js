@@ -126,7 +126,7 @@
       '<button class="chip" data-act="tlpick">' + ic('plus') + 'Add a dish</button></div></div>';
     if (!ids.length) return html + U.empty('clock', 'No dishes yet', 'Add two or three recipes you are making together. Today\'s plan is added for you when there is one.') + '</div>';
     var when = U.tlTime(at), tl = K.timeline(ids, when), now = Date.now();
-    html += '<div class="tlhead"><div><small>Start cooking at</small><b class="mono">' + esc(clock(tl.first)) + '</b></div><div><small>Everything ready</small><b class="mono">' + esc(clock(when)) + '</b></div></div>';
+    html += '<div class="tlhead"><div><small>Start cooking at</small><b class="mono">' + esc(clock(tl.first)) + '</b></div><div><small>Everything ready</small><b class="mono">' + esc(clock(when)) + '</b></div></div>' + (U.bigMeal ? U.bigMeal(ids, tl) : '');
     if (tl.first < now) html += '<p class="hint warn pad-x">' + ic('info') + 'That start time has passed. Move "Ready at" later, or start now and eat a bit later.</p>';
     html += '<div class="tl">';
     var last = '';

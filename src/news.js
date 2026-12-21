@@ -3,15 +3,16 @@
 (function (HM) {
   'use strict';
   HM.NEWS = {
-    id: 'shop1',
-    title: 'Shopping, start to finish',
+    id: 'plan1',
+    title: 'Planning ahead',
     items: [
-      'Kroger aisles: the grocery list in the order of your store\'s aisles, with Find aisles for the ones it does not know.',
-      'Start shopping: big rows, the screen stays on, and a running total of what is in the cart. Done shopping saves what you paid.',
-      'Scan a receipt: prices become what you really paid, the food goes in the pantry and off the list, and the shop goes in Spending.',
-      'What you check off goes in your pantry with the day you bought it.',
-      'Tell me when it\'s on sale: on any price, the phone checks your Kroger once a day, even with the app closed.',
-      'Spending: this week, this month and the last 8 weeks, next to your budget.'
+      'Cook time worked out: when a recipe gives only prep and total time, cook time is total minus prep. The editor has a Total box that does the same.',
+      'Thaw reminders: the evening before, a notification to move the meat or fish to the fridge. Dinner time: when to start, so it is ready on time.',
+      'Prep day: the week\'s chopping, cooked rice and marinades in one list, with how long each keeps.',
+      'Big meals: the Meal timeline checks for oven and stovetop clashes, says what to make ahead, and adds everything to the list for your guests.',
+      'Goes well with: sides from your own recipes on every main dish.',
+      'People you cook for: their allergies and dislikes flagged on recipes and the meal plan.',
+      'Also new: shopping trips, Kroger aisles, receipt scanning, spending and price watching.'
     ]
   };
   if (typeof window === 'undefined' && typeof require !== 'undefined' && require.main === module) {

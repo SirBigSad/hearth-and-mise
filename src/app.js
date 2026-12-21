@@ -312,6 +312,8 @@
         case 'krlinks': return U.krLinks();
         case 'krcart': return U.krCart();
         case 'trip': return U.trip();
+        case 'prep': return U.prepP();
+        case 'people': return U.peopleP();
         case 'receipt': return U.receipt();
         case 'spendp': return U.spendP();
         case 'roulette': return U.roulette();
@@ -364,6 +366,7 @@
       case 'fill': inner = U.fillSheet(); break;
       case 'budget': inner = U.budgetSheet(); break;
       case 'tripend': inner = U.tripEnd(); break;
+      case 'person': inner = U.personSheet(s.id); break;
       case 'rpick': inner = U.rpickSheet(s.i); break;
       case 'spendadd': inner = U.spendSheet(); break;
       case 'cardsh': inner = r ? U.cardSheet(r) : ''; break;
@@ -648,6 +651,29 @@
       if (!KR.hasStore()) return ACT.kroger();
       var names = K.priceList().filter(function (x) { return (!K.priceOf(x.name) && !S.isStaple(x.key)) || KR.doubt(x.name); }).slice(0, 30).map(function (x) { return x.name; });
       krStart(names, '');
+    },
+    // ---------- planning ----------
+    prep: function () { A.push({ s: 'prep' }); },
+    prepchk: function (el) { var k = S.weekStart() + ':' + el.getAttribute('data-id'), d = HM.db.prepDone; if (d[k]) delete d[k]; else d[k] = S.day(); S.changed(); A.buzz('tick'); },
+    people: function () { A.push({ s: 'people' }); },
+    person: function (el) { V.pdraft = null; V.sheet = { k: 'person', id: el.getAttribute('data-id') || '' }; },
+    pall: function (el) { var d = V.pdraft, a = el.getAttribute('data-v'), i = d.allergy.indexOf(a); if (i >= 0) d.allergy.splice(i, 1); else d.allergy.push(a); A.buzz('tick'); },
+    psave2: function (el) {
+      var d = V.pdraft, id = el.getAttribute('data-id'); if (!d) return;
+      var name = P.clean(d.name); if (!name) { A.toast('Add a name', 'info'); return; }
+      var p = id ? HM.db.people.filter(function (x) { return x.id === id; })[0] : null;
+      if (!p) { p = { id: S.uid('u') }; HM.db.people.push(p); }
+      p.name = name; p.allergy = d.allergy.slice(); p.avoid = d.avoid.split(/[,;]/).map(function (x) { return P.clean(x); }).filter(Boolean);
+      S.changed(); V.pdraft = null; V.sheet = null; A.buzz('confirm');
+    },
+    pdel: function (el) { var id = el.getAttribute('data-id'); HM.db.people = HM.db.people.filter(function (x) { return x.id !== id; }); S.changed(); V.pdraft = null; V.sheet = null; },
+    burners: function (el) { var s = HM.db.set; s.burners = Math.max(1, Math.min(8, (s.burners || 4) + +el.getAttribute('data-d'))); S.changed(); A.buzz('tick'); },
+    dinneroff: function () { HM.db.set.dinnerAt = ''; S.changed(); A.remindSync(); },
+    tlwith: function (el) { V.tl = { ids: [el.getAttribute('data-id'), el.getAttribute('data-v')], at: '' }; A.push({ s: 'timeline' }); },
+    tlgroc: function () {
+      var g = +(V.tl && V.tl.guests) || 0, n = 0;
+      (V.tl ? V.tl.ids : []).map(S.get).filter(Boolean).forEach(function (r) { S.toGrocery(r, g ? g / (r.serves || 1) : 1); n++; });
+      A.buzz('confirm'); A.toast('Added ' + n + ' dish' + (n === 1 ? '' : 'es') + ' to the grocery list', 'cart');
     },
     // ---------- shopping ----------
     gsort: function (el) { HM.db.set.gsort = el.getAttribute('data-v') === 'kr' ? 'kr' : 'shop'; S.changed(); A.buzz('seg'); },
@@ -1163,6 +1189,11 @@
 
   // ---------- typing ----------
   var IN = {
+    thawat: function (el) { HM.db.set.thawAt = el.value || '20:00'; S.changed(); },
+    dinnerat: function (el) { HM.db.set.dinnerAt = el.value || ''; S.changed(); },
+    tlguests: function (el) { if (V.tl) V.tl.guests = el.value; var b = document.querySelector('[data-act="tlgroc"]'); if (b) b.lastChild.textContent = 'Add all ' + V.tl.ids.length + ' to the grocery list' + (+el.value ? ' for ' + (+el.value) : ''); },
+    pname: function (el) { if (V.pdraft) V.pdraft.name = el.value; },
+    pavoid: function (el) { if (V.pdraft) V.pdraft.avoid = el.value; },
     rtotal: function (el) { (V.rcptOpt || (V.rcptOpt = {})).total = el.value; },
     q: function (el) { V.q = el.value; var box = document.getElementById('results'); if (box) box.innerHTML = U.libResults(); },
     gq: function (el) { V.gq = el.value; A.render(); },
@@ -1209,7 +1240,7 @@
     });
     root.addEventListener('submit', function (e) { var f = e.target.closest('form[data-act]'); if (f) { e.preventDefault(); act(f); } });
     root.addEventListener('input', function (e) { var k = e.target.getAttribute('data-in'); if (k && IN[k]) IN[k](e.target); });
-    root.addEventListener('change', function (e) { var k = e.target.getAttribute('data-in'); if (k === 'pexp') IN.pexp(e.target); });
+    root.addEventListener('change', function (e) { var k = e.target.getAttribute('data-in'); if (k === 'pexp') IN.pexp(e.target); if (k === 'dinnerat' || k === 'thawat') A.render(); });
     root.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && e.target.getAttribute('data-f') === 'newtag') { e.preventDefault(); act({ getAttribute: function () { return 'dtagadd'; } }); }
       if (e.key === 'Enter' && e.target.getAttribute('data-f') === 'impurl') { e.preventDefault(); ACT.fetchurl(); A.render(); }
@@ -1249,7 +1280,7 @@
     root.addEventListener('pointerup', up);
     root.addEventListener('pointercancel', up);
     root.addEventListener('contextmenu', function (e) { if (e.target.closest('[data-hold]')) e.preventDefault(); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); A.watchSync(); } else { C.back(); C.tick(); A.render(); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { C.away(); A.save(); C.sync(); A.watchSync(); A.remindSync(); } else { C.back(); C.tick(); A.render(); } });
     window.addEventListener('pagehide', A.save);
     if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { A.render(); }); } catch (e) { }
   };
@@ -1311,6 +1342,11 @@
     }).catch(function () { KR.answer({ ok: false, code: 0, why: 'offline' }); });
   };
   // Tell the phone what to check for sales while the app is closed (nothing when there is nothing to watch).
+  // Tell the phone the reminders to show with the app closed: thaw tonight, start dinner.
+  A.remindSync = function () {
+    if (!N || !HM.PL) return;
+    try { A.native('remind', JSON.stringify(HM.PL.reminders(Date.now(), 8))); } catch (e) { }
+  };
   A.watchSync = function () {
     if (!N || !HM.SH) return;
     var plan = HM.SH.watchPlan();

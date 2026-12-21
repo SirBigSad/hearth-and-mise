@@ -1125,3 +1125,45 @@ ul.tick li::before { content: ''; position: absolute; left: 3px; top: 7px; width
 .btn.tripbtn { margin: 4px 18px 10px; width: calc(100% - 36px); }
 .card.spendtop { margin: 4px 18px 12px; }
 .card.triptop { margin: 4px 18px 8px; }
+
+/* ---------- planning: reminders, prep day, big meal, sides, people ---------- */
+.field.tm { width: 112px; flex: none; padding: 8px 10px; }
+.field.num.sm { width: 72px; flex: none; text-align: center; }
+.prep { padding: 0; }
+.prepi { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
+.prepi:last-child { border-bottom: 0; }
+.prep-t { display: grid; gap: 3px; min-width: 0; }
+.prep-t b { font-size: 16px; }
+.prep-t small { color: var(--ink-2); font-size: 13px; }
+.prep-t small.keeps { display: flex; align-items: center; gap: 5px; color: var(--sage); }
+.prep-t small.keeps .i { width: 14px; height: 14px; }
+.prep-t small.tip { font-style: italic; }
+.prepi.done .prep-t b { text-decoration: line-through; color: var(--ink-3, #888); }
+.warnc { color: var(--amber) !important; font-weight: 600; }
+.bigmeal { display: grid; gap: 10px; margin: 0 18px 12px; }
+.bigmeal .srow { padding: 0; border: 0; }
+.clash { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--amber-soft); }
+.clash > .i { color: var(--amber); flex: none; margin-top: 2px; }
+.clash p { margin: 0; display: grid; gap: 3px; font-size: 14px; }
+.clash small { color: var(--ink-2); }
+.hint.ok { color: var(--sage); display: flex; gap: 6px; align-items: center; }
+.sides { margin: 10px 0; }
+.sidelist { display: grid; gap: 8px; }
+.side { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.sidego { flex: 1; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; min-width: 0; }
+.sidego > span:last-child { display: grid; min-width: 0; }
+.sidego small { color: var(--ink-2); font-size: 13px; }
+.pwarn { display: flex; gap: 10px; padding: 12px 14px; margin: 10px 0; background: var(--amber-soft); border-color: transparent; }
+.pwarn > .i { color: var(--amber); flex: none; }
+.pwarn p { margin: 2px 0; font-size: 14.5px; }
+.pwarn p.al { color: var(--danger); font-weight: 700; }
+.pw { display: flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; font-weight: 700; }
+.pw.al { color: var(--danger); }
+.pw .i { width: 13px; height: 13px; }
+.fl4.fl3 { grid-template-columns: repeat(3, 1fr); }
+.fl4.fl2 { grid-template-columns: 1fr 2fr; }
+.hint.fl3h { margin: 4px 0 8px; font-size: 12.5px; }
+.card.pwarn { margin: 10px 18px; }
+.sides { margin: 10px 18px; }
+.srow .krq { flex: none; }
+.prepchips .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }

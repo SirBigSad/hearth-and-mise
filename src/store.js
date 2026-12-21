@@ -16,10 +16,10 @@
   // ---------- the database ----------
   S.blank = function () {
     return {
-      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, krLinks: {}, spend: [], sales: null, made: S.now(),
+      v: S.VERSION, recipes: [], cols: [], plan: [], groc: [], pantry: [], timers: [], left: [], prices: {}, kit: {}, krLinks: {}, spend: [], people: [], prepDone: {}, sales: null, made: S.now(),
       set: { theme: 'light', units: 'us', buzz: true, awake: true, wave: false, voice: false, dim: true, name: '', aisles: D.aisles.slice(), seen: '',
         stores: [{ id: 's1', name: 'My shop', aisles: D.aisles.slice() }], store: 's1', cur: '$', speak: false, techs: true, notDup: [],
-        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, krRefresh: '', gsort: 'shop', chkPantry: true, watch: [], budget: 0, yearSeen: '',
+        beginner: true, easyIn: false, krId: '', krSecret: '', krZip: '', krLoc: '', krLocName: '', krSale: false, krAlerts: true, krRefresh: '', gsort: 'shop', chkPantry: true, watch: [], thaw: true, thawAt: '20:00', dinnerAt: '', burners: 4, budget: 0, yearSeen: '',
         easyKeys: [], guards: true, autoTimer: false, bakeGrams: true, alt: 0, pan: 'metal' }
     };
   };
@@ -70,6 +70,12 @@
     if (!db.kit || typeof db.kit !== 'object') db.kit = {};
     if (!db.krLinks || typeof db.krLinks !== 'object' || Array.isArray(db.krLinks)) db.krLinks = {};
     if (!Array.isArray(db.spend)) db.spend = [];
+    if (!Array.isArray(db.people)) db.people = [];
+    if (!db.prepDone || typeof db.prepDone !== 'object') db.prepDone = {};
+    if (db.set.thaw == null) db.set.thaw = true;
+    if (!db.set.thawAt) db.set.thawAt = '20:00';
+    if (db.set.dinnerAt == null) db.set.dinnerAt = '';
+    if (!db.set.burners) db.set.burners = 4;
     if (!Array.isArray(db.set.watch)) db.set.watch = [];
     if (db.set.chkPantry == null) db.set.chkPantry = true;
     if (!db.set.gsort) db.set.gsort = 'shop';
